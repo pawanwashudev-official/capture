@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle, Camera, Download, LoaderCircle,
-  ShieldCheck, Share2, SwitchCamera, Zap, ZapOff, Focus, Sun
+  ShieldCheck, SwitchCamera, Zap, ZapOff, Focus, Sun, Settings2, X
 } from 'lucide-react';
 import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
 import { encryptCapturePackage } from '../utils/crypto';
@@ -10,12 +10,7 @@ import { encryptCapturePackage } from '../utils/crypto';
 type AspectRatio = 'Sensor' | '1:1' | '4:3' | '16:9' | '9:16';
 type Stage = 'eligibility' | 'camera' | 'preview' | 'locked';
 
-const formatDuration = (milliseconds: number): string => {
-  const seconds = Math.max(0, Math.round(milliseconds / 1000));
-  const minutes = Math.floor(seconds / 60);
-  const remaining = seconds % 60;
-  return minutes > 0 ? `${minutes}m ${remaining}s` : `${remaining}s`;
-};
+
 
 const Capture: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -56,11 +51,12 @@ const Capture: React.FC = () => {
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
   const [permissionProgress, setPermissionProgress] = useState('');
   const [preciseLocationAccuracy, setPreciseLocationAccuracy] = useState<number | null>(null);
-  const [canShareFile, setCanShareFile] = useState(false);
+  const [showCameraSettings, setShowCameraSettings] = useState(false);
   const [exposureRange, setExposureRange] = useState<{ min: number; max: number; step: number } | null>(null);
   const [exposureCompensation, setExposureCompensation] = useState(0);
   const [focusModes, setFocusModes] = useState<string[]>([]);
   const [focusMode, setFocusMode] = useState('continuous');
+  const [mirrorSelfie, setMirrorSelfie] = useState(true);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -313,6 +309,11 @@ const Capture: React.FC = () => {
 
       context.filter = 'none';
       context.globalAlpha = 1;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      if (cameraFacing === 'user' && mirrorSelfie) {
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+      }
       const sourceX = (sourceWidth - drawWidth) / 2;
       const sourceY = (sourceHeight - drawHeight) / 2;
       context.drawImage(video, sourceX, sourceY, drawWidth, drawHeight, 0, 0, canvas.width, canvas.height);
@@ -383,22 +384,10 @@ const Capture: React.FC = () => {
   const handleLock = async () => {
     if (!capturedBlob || !metadata || !publicKey) return;
     setBusy(true);
-    setCanShareFile(false);
     setError(null);
     try {
       const packaged = await encryptCapturePackage(capturedBlob, metadata, publicKey);
       setEncryptedData(packaged);
-      const packageBuffer = new Uint8Array(packaged).buffer as ArrayBuffer;
-      const file = new File([packageBuffer], createCaptureFilename(metadata), { type: 'application/octet-stream' });
-      let shareSupported = false;
-      try {
-        shareSupported = typeof navigator.share === 'function' &&
-          typeof navigator.canShare === 'function' &&
-          navigator.canShare({ files: [file] });
-      } catch {
-        shareSupported = false;
-      }
-      setCanShareFile(shareSupported);
       setStage('locked');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Encryption failed.');
@@ -417,23 +406,6 @@ const Capture: React.FC = () => {
     anchor.download = createCaptureFilename(metadata);
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  const handleShare = async () => {
-    if (!encryptedData || !metadata || !canShareFile || !navigator.share || !navigator.canShare) return;
-    const packageBuffer = new Uint8Array(encryptedData).buffer as ArrayBuffer;
-    const file = new File([packageBuffer], createCaptureFilename(metadata), { type: 'application/octet-stream' });
-    try {
-      if (!navigator.canShare({ files: [file] })) {
-        setError('File sharing is no longer available. Use Save encrypted file below instead.');
-        return;
-      }
-      await navigator.share({ files: [file], title: 'Capture file', text: 'Encrypted Capture file with its capture report.' });
-    } catch (err) {
-      if (err instanceof Error && err.name !== 'AbortError') {
-        setError('The share sheet could not open. Use Save encrypted file below instead.');
-      }
-    }
   };
 
   const handleTorch = async () => {
@@ -506,6 +478,7 @@ const Capture: React.FC = () => {
           position: 'fixed', inset: 0, width: '100%', height: '100%',
           objectFit: ratio === 'Sensor' ? 'contain' : 'cover',
           background: '#000', zIndex: 1999,
+          transform: cameraFacing === 'user' && mirrorSelfie ? 'scaleX(-1)' : 'none',
           display: stage === 'camera' ? 'block' : 'none'
         }}
       />
@@ -529,7 +502,7 @@ const Capture: React.FC = () => {
                 <div className="capture-step"><b>01</b><span><strong>Allow camera</strong><small>Open the live camera preview.</small></span></div>
                 <div className="capture-step"><b>02</b><span><strong>Allow precise location</strong><small>Choose Precise, not Approximate. Accuracy must be within 100 metres.</small></span></div>
                 <div className="capture-step"><b>03</b><span><strong>Take and review</strong><small>Switch lenses, adjust available camera controls, then review.</small></span></div>
-                <div className="capture-step"><b>04</b><span><strong>Encrypt and send</strong><small>Save or share the encrypted .capture file with the requester.</small></span></div>
+                <div className="capture-step"><b>04</b><span><strong>Encrypt and send</strong><small>Save the encrypted .capture file and send it to the requester.</small></span></div>
               </div>
               {preciseLocationAccuracy !== null && (
                 <p className="capture-location-status">Precise location ready · ±{Math.round(preciseLocationAccuracy)} m</p>
@@ -550,55 +523,78 @@ const Capture: React.FC = () => {
           <div className="camera-preview-area" style={{ height: '100dvh', background: 'transparent' }}>
             <div className="camera-overlay">
               <div className="camera-top-bar">
-                <button className="btn btn-outline" style={{ width: 44, padding: 0 }} onClick={() => { stopCamera(); navigate('/'); }} aria-label="Exit capture">×</button>
-                <div className="ratio-selector">
-                  {(['Sensor', '1:1', '4:3', isPortrait ? '9:16' : '16:9'] as AspectRatio[]).map((value) => (
-                    <button key={value} className={`ratio-option ${ratio === value ? 'active' : ''}`} onClick={() => setRatio(value)}>{value}</button>
-                  ))}
-                </div>
-                <span style={{ color: "#fff", fontSize: 10, fontWeight: 800, letterSpacing: "0.08em" }}>CAPTURE</span>
+                <button className="camera-utility-button" onClick={() => { stopCamera(); navigate('/'); }} aria-label="Exit capture">×</button>
+                <span className="camera-live-label"><span /> LIVE CAMERA</span>
+                <button className="camera-utility-button camera-settings-trigger" onClick={() => setShowCameraSettings(true)} aria-label="Camera settings">
+                  <Settings2 size={19} /><span>Settings</span>
+                </button>
               </div>
-              {notice && <div style={{ margin: '0.5rem', padding: '0.6rem', background: '#fffbeb', color: '#92400e', borderRadius: 8, fontSize: 12 }}>{notice}</div>}
+              {notice && <div className="camera-notice">{notice}</div>}
+              {showCameraSettings && (
+                <div className="camera-settings-backdrop" role="presentation" onClick={() => setShowCameraSettings(false)}>
+                  <section className="camera-settings-panel" role="dialog" aria-modal="true" aria-labelledby="camera-settings-title" onClick={(event) => event.stopPropagation()}>
+                    <div className="camera-settings-heading">
+                      <div><span>CAMERA OPTIONS</span><h3 id="camera-settings-title">Adjust your view</h3></div>
+                      <button className="camera-settings-close" onClick={() => setShowCameraSettings(false)} aria-label="Close camera settings"><X size={19} /></button>
+                    </div>
+                    {cameraFacing === 'user' && (
+                      <div className="camera-setting-group camera-mirror-setting">
+                        <label htmlFor="camera-mirror-selfie"><span>Mirror selfie</span><strong>{mirrorSelfie ? 'On' : 'Off'}</strong></label>
+                        <label className="camera-mirror-toggle" htmlFor="camera-mirror-selfie">
+                          <input id="camera-mirror-selfie" type="checkbox" checked={mirrorSelfie} onChange={(event) => setMirrorSelfie(event.target.checked)} />
+                          <span>Save selfies as they appear in the mirror</span>
+                        </label>
+                      </div>
+                    )}
+                    <div className="camera-setting-group">
+                      <label>Photo framing</label>
+                      <div className="ratio-selector camera-ratio-selector">
+                        {(['Sensor', '1:1', '4:3', isPortrait ? '9:16' : '16:9'] as AspectRatio[]).map((value) => (
+                          <button key={value} className={`ratio-option ${ratio === value ? 'active' : ''}`} onClick={() => setRatio(value)}>{value}</button>
+                        ))}
+                      </div>
+                    </div>
+                    {zoomRange && zoomRange.max > zoomRange.min && (
+                      <div className="camera-setting-group">
+                        <label htmlFor="camera-zoom"><span><Focus size={15} /> Zoom</span><strong>{zoom.toFixed(1)}×</strong></label>
+                        <input id="camera-zoom" aria-label="Camera zoom" type="range" min={zoomRange.min} max={zoomRange.max} step="0.1" value={zoom} onChange={(event) => void handleZoom(Number(event.target.value))} />
+                      </div>
+                    )}
+                    {exposureRange && exposureRange.max > exposureRange.min && (
+                      <div className="camera-setting-group">
+                        <label htmlFor="camera-exposure"><span><Sun size={15} /> Exposure</span><strong>{exposureCompensation.toFixed(1)}</strong></label>
+                        <input id="camera-exposure" aria-label="Exposure compensation" type="range" min={exposureRange.min} max={exposureRange.max} step={exposureRange.step} value={exposureCompensation} onChange={(event) => void handleExposure(Number(event.target.value))} />
+                      </div>
+                    )}
+                    {focusModes.length > 1 && (
+                      <div className="camera-setting-group">
+                        <label htmlFor="camera-focus">Focus mode</label>
+                        <select id="camera-focus" value={focusMode} onChange={(event) => void handleFocusMode(event.target.value)}>
+                          {focusModes.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    {!zoomRange && !exposureRange && focusModes.length <= 1 && (
+                      <p className="camera-settings-empty">This camera does not expose additional manual controls. You can still switch lenses and take a photo.</p>
+                    )}
+                    <button className="btn btn-primary camera-settings-done" onClick={() => setShowCameraSettings(false)}>Done</button>
+                  </section>
+                </div>
+              )}
               <div className="camera-bottom-bar">
-                {zoomRange && zoomRange.max > zoomRange.min && (
-                  <div className="zoom-slider-container">
-                    <label><Focus size={14} /> Zoom</label>
-                    <input aria-label="Camera zoom" type="range" min={zoomRange.min} max={zoomRange.max} step="0.1" value={zoom} onChange={(event) => void handleZoom(Number(event.target.value))} />
-                    <span style={{ color: '#fff' }}>{zoom.toFixed(1)}x</span>
-                  </div>
-                )}
-                {exposureRange && exposureRange.max > exposureRange.min && (
-                  <div className="zoom-slider-container">
-                    <label><Sun size={14} /> Exposure</label>
-                    <input aria-label="Exposure compensation" type="range" min={exposureRange.min} max={exposureRange.max} step={exposureRange.step} value={exposureCompensation} onChange={(event) => void handleExposure(Number(event.target.value))} />
-                    <span style={{ color: '#fff' }}>{exposureCompensation.toFixed(1)}</span>
-                  </div>
-                )}
-                {focusModes.length > 1 && (
-                  <label className="camera-focus-control">Focus
-                    <select value={focusMode} onChange={(event) => void handleFocusMode(event.target.value)}>
-                      {focusModes.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
-                    </select>
-                  </label>
-                )}
-                <div style={{ display: 'flex', width: '100%', maxWidth: 340, justifyContent: 'space-between', alignItems: 'center' }}>
-                  {hasTorch && (
-                    <button className="camera-feature-btn" type="button" onClick={() => void handleTorch()} aria-label={torchOn ? 'Turn torch off' : 'Turn torch on'} title={torchOn ? 'Turn torch off' : 'Turn torch on'}>
+                <div className="camera-capture-controls">
+                  {hasTorch ? (
+                    <button className={`camera-feature-btn ${torchOn ? 'is-active' : ''}`} type="button" onClick={() => void handleTorch()} aria-label={torchOn ? 'Turn torch off' : 'Turn torch on'}>
                       {torchOn ? <Zap size={20} /> : <ZapOff size={20} />}
                       <span>{torchOn ? 'Torch on' : 'Torch'}</span>
                     </button>
-                  )}
+                  ) : <span className="camera-control-placeholder" />}
                   <button className="shutter-btn" onClick={() => void captureFrame()} disabled={busy} aria-label="Take photo">
                     {busy ? <LoaderCircle className="spin" /> : <span className="shutter-inner" />}
                   </button>
-                  <button
-                    className="camera-switch-btn"
-                    type="button"
-                    onClick={() => void handleSwitchCamera()}
-                    disabled={busy}
+                  <button className="camera-switch-btn" type="button" onClick={() => void handleSwitchCamera()} disabled={busy}
                     aria-label={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to rear camera'}
-                    title={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to rear camera'}
-                  >
+                    title={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to rear camera'}>
                     <SwitchCamera size={21} aria-hidden="true" />
                     <span>{cameraFacing === 'environment' ? 'Front' : 'Rear'}</span>
                   </button>
@@ -654,25 +650,24 @@ const Capture: React.FC = () => {
           <ShieldCheck size={36} color="var(--success)" />
           <span className="capture-eligibility-kicker">READY TO SEND</span>
           <h2>Encrypted file is ready</h2>
-          <p>Your photo and capture report have been encrypted on this phone for the requester. Save the file or use your phone’s share sheet.</p>
-          <div className="capture-final-summary">
-            <div><span>PHOTO</span><strong>{metadata.image.width} × {metadata.image.height} · {(metadata.image.sizeBytes / 1024).toFixed(1)} KB</strong></div>
-            <div><span>PRECISE LOCATION</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
-            <div><span>DEVICE & BROWSER</span><strong>{metadata.browser.name} {metadata.browser.version ?? ''} · {metadata.device.model ?? metadata.device.platformVersion ?? 'Device details recorded'}</strong></div>
-            <div><span>CAMERA</span><strong>{metadata.camera.label || 'Phone camera'} · {metadata.camera.facingMode ?? 'Lens recorded'} · {metadata.camera.width ?? metadata.image.width} × {metadata.camera.height ?? metadata.image.height}</strong></div>
-            <div><span>PAGE OPENED</span><strong>{new Date(metadata.session?.pageOpenedAt ?? metadata.capturedAt).toLocaleString()}</strong></div>
-            <div><span>CAPTURED AT</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
-            <div><span>TIME TO CAPTURE</span><strong>{formatDuration(metadata.session?.pageToCaptureMs ?? 0)}</strong></div>
-            <div><span>CAMERA READY TO PHOTO</span><strong>{metadata.session?.cameraReadyToCaptureMs === null || metadata.session?.cameraReadyToCaptureMs === undefined ? 'Unavailable' : formatDuration(metadata.session.cameraReadyToCaptureMs)}</strong></div>
-            <div><span>RETRIES & SWITCHES</span><strong>{metadata.session?.permissionAttempts ?? 1} permission attempt(s) · {metadata.session?.captureAttempts ?? 1} photo attempt(s) · {metadata.session?.retakeCount ?? 0} retake(s) · {metadata.session?.cameraSwitchCount ?? 0} lens switch(es)</strong></div>
-            <div><span>REPORT</span><strong>Device, browser, camera, precise location, timestamps, image hash and {metadata.integrityChecks ? [metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform, metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced, metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh, metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected, !metadata.integrityChecks.cameraLabelFlagged].filter(Boolean).length + '/9 capture checks' : 'capture checks'}</strong></div>
+          <p>Your encrypted package is ready. Save the file and send it to the person who requested the photo.</p>
+          <div className="capture-package-summary">
+            <div className="capture-package-status"><ShieldCheck size={19} /><span>Encrypted on this device</span><strong>Ready</strong></div>
+            <div className="capture-package-grid">
+              <div><span>PHOTO</span><strong>{metadata.image.width} × {metadata.image.height}</strong></div>
+              <div><span>PHOTO SIZE</span><strong>{(metadata.image.sizeBytes / 1024).toFixed(1)} KB</strong></div>
+              <div><span>CAPTURED</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
+              <div><span>LOCATION ACCURACY</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
+              <div><span>VERIFICATION</span><strong>{metadata.integrityChecks ? [metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform, metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced, metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh, metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected, !metadata.integrityChecks.cameraLabelFlagged].filter(Boolean).length + ' of 9 checks passed' : 'Capture report included'}</strong></div>
+              <div><span>PACKAGE</span><strong>{(encryptedData.length / 1024).toFixed(1)} KB · .capture</strong></div>
+            </div>
+            <p className="capture-package-note">The encrypted file contains the photo and its verification report. Detailed device data and exact coordinates are not displayed on this screen.</p>
           </div>
           <div className="capture-file-ready">
             <strong>{createCaptureFilename(metadata)}</strong>
-            <span>{(encryptedData.length / 1024).toFixed(1)} KB encrypted · Capture ID {metadata.captureId}</span>
+            <span>{(encryptedData.length / 1024).toFixed(1)} KB encrypted</span>
           </div>
           <div className="capture-final-actions">
-            {canShareFile && <button className="btn btn-outline" onClick={() => void handleShare()}><Share2 size={18} /> Share encrypted file</button>}
             <button className="btn btn-primary" onClick={handleDownload}><Download size={18} /> Save encrypted file</button>
           </div>
         </section>
@@ -700,7 +695,7 @@ const Capture: React.FC = () => {
             <a href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">Open source · Inspect the code</a>.
             Photo processing and encryption happen on your device; Neubofy does not receive or store your captures.
           </p>
-          <p>Take a photo, then download or share the encrypted file.</p>
+          <p>Take a photo, then save the encrypted file and send it to the requester.</p>
         </footer>
       )}
 

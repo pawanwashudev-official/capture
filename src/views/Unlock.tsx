@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, Image as ImageIcon, AlertCircle, Download, MapPin, ShieldCheck, FileJson, Info } from 'lucide-react';
+import { Upload, AlertCircle, Download, MapPin, ShieldCheck, FileJson } from 'lucide-react';
 import { decryptImage, type DecryptedCapture } from '../utils/crypto';
 import { createImageFilename } from '../utils/capture';
 import { getAllRequests } from '../utils/db';
@@ -148,141 +148,159 @@ const Unlock: React.FC = () => {
       )}
 
       {previewUrl && decrypted && (
-        <div className="card" style={{ padding: '1rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.1rem' }}>
-              <ImageIcon size={19} color="var(--primary)" />
-              Decrypted photo
-            </h3>
-            <button className="btn btn-primary" style={{ width: 'auto', padding: '0.6rem 1rem', fontSize: '0.85rem' }} onClick={downloadImage}>
-              <Download size={17} /> Download JPG
+        <section className="unlock-result-card">
+          <div className="unlock-result-heading">
+            <div>
+              <span className="capture-eligibility-kicker">FILE OPENED</span>
+              <h2>Capture verification</h2>
+              <p>Review the photo and the checks included in its encrypted package.</p>
+            </div>
+            <span className={`unlock-integrity-pill ${decrypted.metadataIntegrity === 'verified' ? 'is-verified' : 'is-limited'}`}>
+              <ShieldCheck size={16} /> {decrypted.metadataIntegrity === 'verified' ? 'Verified' : 'Limited'}
+            </span>
+          </div>
+
+          <div className="unlock-photo-panel">
+            <img src={previewUrl} alt="Decrypted capture" />
+            <button className="btn btn-primary unlock-download-button" onClick={downloadImage}>
+              <Download size={17} /> Download photo
             </button>
           </div>
-          <img src={previewUrl} alt="Decrypted capture" style={{ height: 'auto', width: '100%', display: 'block', borderRadius: 10, marginBottom: '1rem' }} />
 
-          <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: '1rem', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
-              <ShieldCheck size={20} color="var(--success)" />
-              {decrypted.metadataIntegrity === 'verified' ? 'Encrypted file and image hash verified' :
-                decrypted.metadataIntegrity === 'legacy' ? 'Legacy encrypted file decrypted' : 'Integrity check unavailable'}
-            </div>
-            <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>
-              {decrypted.metadataIntegrity === 'verified'
-                ? 'The encrypted package authenticated and the image SHA-256 matches its report. This confirms the file was not changed after encryption; browser checks add context but cannot prove the original camera source.'
+          <div className={`unlock-verification-card ${decrypted.metadataIntegrity === 'verified' ? 'is-verified' : 'is-limited'}`}>
+            <div className="unlock-verification-icon"><ShieldCheck size={21} /></div>
+            <div>
+              <strong>{decrypted.metadataIntegrity === 'verified' ? 'File integrity confirmed' :
+                decrypted.metadataIntegrity === 'legacy' ? 'Older capture file opened' : 'Verification details unavailable'}</strong>
+              <p>{decrypted.metadataIntegrity === 'verified'
+                ? 'The encrypted package authenticated successfully and the photo hash matches its report. This confirms the file has not changed since encryption; it does not prove the original camera source.'
                 : decrypted.metadataIntegrity === 'legacy'
-                  ? 'This older file contains no embedded capture report. Its encrypted image was decrypted successfully.'
-                  : 'The package did not provide a verifiable capture report.'}
-            </p>
+                  ? 'The photo decrypted successfully, but this older file does not contain an embedded capture report.'
+                  : 'The photo was opened, but this package does not provide a complete integrity report.'}</p>
+            </div>
           </div>
 
           {metadata ? (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                <h3 style={{ margin: 0 }}>Capture report</h3>
-                <button className="btn btn-outline" style={{ width: 'auto', padding: '0.55rem 0.75rem', fontSize: '0.8rem' }} onClick={downloadReport}>
-                  <FileJson size={16} /> JSON report
-                </button>
+              <div className="unlock-quick-facts">
+                <div><span>CAPTURED</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
+                <div><span>PHOTO</span><strong>{metadata.image.width} × {metadata.image.height}</strong></div>
+                <div><span>LOCATION ACCURACY</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
+                <div><span>REPORT CHECKS</span><strong>{metadata.integrityChecks ? [
+                  metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform,
+                  metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced,
+                  metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh,
+                  metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected,
+                  !metadata.integrityChecks.cameraLabelFlagged,
+                ].filter(Boolean).length + ' / 9 passed' : 'Not available'}</strong></div>
               </div>
-              <p style={{ margin: '0 0 0.9rem', fontSize: '0.82rem', color: '#9a3412', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 8, padding: '0.7rem' }}>
-                The downloaded JSON report is unencrypted and contains precise location and device details. Share it only with people you trust.
-              </p>
 
-              <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                  <strong>Capture</strong>
-                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Time: {new Date(metadata.capturedAt).toLocaleString()}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Timezone: {metadata.timezone}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', overflowWrap: 'anywhere' }}>Capture ID: {metadata.captureId}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Request ID: {metadata.requestId}</p>
-                </section>
-
-                <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                  <strong>Device and browser</strong>
-                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Model: {metadata.device.model ?? 'Not exposed by browser'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Platform: {metadata.browser.platform} {metadata.device.platformVersion ?? ''}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Architecture: {metadata.device.architecture ?? 'Not exposed'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Browser: {metadata.browser.name} {metadata.browser.version ?? ''} · Vendor: {metadata.browser.vendor}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Language: {metadata.browser.language} · Other languages: {metadata.browser.languages.join(', ') || 'Unavailable'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Screen: {metadata.device.screen.width} × {metadata.device.screen.height} · DPR {metadata.device.screen.pixelRatio} · {metadata.device.screen.colorDepth}-bit</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Orientation: {metadata.device.screen.orientationType ?? 'Unavailable'} ({metadata.device.screen.orientationAngle ?? 'N/A'}°)</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>CPU threads: {metadata.device.hardwareConcurrency ?? 'Unavailable'} · Memory: {metadata.device.deviceMemoryGb ? `${metadata.device.deviceMemoryGb} GB` : 'Unavailable'}</p>
-                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem', overflowWrap: 'anywhere' }}>User agent: {metadata.browser.userAgent}</p>
-                </section>
-
-                <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                  <strong>Camera</strong>
-                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Name: {metadata.camera.label ?? 'Not exposed by browser'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Facing mode: {metadata.camera.facingMode ?? 'Not exposed'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Resolution: {metadata.camera.width ?? metadata.image.width} × {metadata.camera.height ?? metadata.image.height}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Frame rate: {metadata.camera.frameRate ? `${metadata.camera.frameRate} FPS` : 'Unavailable'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', overflowWrap: 'anywhere' }}>Camera ID hash: {metadata.camera.deviceIdSha256 ?? 'Unavailable'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Torch support: {metadata.camera.torchAvailable ? 'Reported available' : 'Not reported'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Zoom range: {metadata.camera.zoomRange ? `${metadata.camera.zoomRange.min}–${metadata.camera.zoomRange.max}` : 'Unavailable'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Focus mode: {metadata.camera.focusMode ?? 'Not exposed'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Exposure: {metadata.camera.exposureMode ?? 'Not exposed'} · Compensation: {metadata.camera.exposureCompensation ?? 'N/A'}</p>
-                </section>
-
-                {metadata.session && (
-                  <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                    <strong>Capture session and timing</strong>
-                    <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Receiver page opened: {new Date(metadata.session.pageOpenedAt).toLocaleString()}</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Page opened to photo: {(metadata.session.pageToCaptureMs / 1000).toFixed(1)} seconds</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Camera ready to photo: {metadata.session.cameraReadyToCaptureMs === null ? 'Unavailable' : (metadata.session.cameraReadyToCaptureMs / 1000).toFixed(1) + ' seconds'}</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Camera permission wait: {(metadata.session.cameraPermissionDurationMs / 1000).toFixed(1)} seconds · Location permission wait: {(metadata.session.locationPermissionDurationMs / 1000).toFixed(1)} seconds</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Permission attempts: {metadata.session.permissionAttempts} · Photo attempts: {metadata.session.captureAttempts} · Retakes: {metadata.session.retakeCount} · Camera switches: {metadata.session.cameraSwitchCount}</p>
-                  </section>
-                )}
-                {metadata.integrityChecks && (
-                  <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                    <strong>Capture checks</strong>
-                    <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Supported browser: {metadata.integrityChecks.browserIdentityMatched ? 'Passed' : 'Not verified'}</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Mobile device: {metadata.integrityChecks.mobilePlatform ? 'Passed' : 'Not verified'}</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Live camera and advancing frames: {metadata.integrityChecks.cameraStreamLive && metadata.integrityChecks.cameraFrameAdvanced ? 'Passed' : 'Not verified'}</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Page visible and location fresh: {metadata.integrityChecks.pageVisible && metadata.integrityChecks.locationFresh ? 'Passed' : 'Not verified'}</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Known virtual-camera label: {metadata.integrityChecks.cameraLabelFlagged ? 'Flagged' : 'Not flagged'} · WebDriver: {metadata.integrityChecks.webdriverDetected ? 'Detected' : 'Not detected'}</p>
-                    {metadata.integrityChecks.automationSignals.length > 0 && (
-                      <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Unusual browser markers: {metadata.integrityChecks.automationSignals.join(', ')}</p>
-                    )}
-                    <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem' }}>These checks are browser-reported signals, not device attestation. An altered device or injected feed may evade them.</p>
-                  </section>
-                )}
-
-                <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                  <strong>Location</strong>
-                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Latitude: {metadata.location.latitude}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Longitude: {metadata.location.longitude}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Reported accuracy: ±{metadata.location.accuracyMeters} m</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Location timestamp: {new Date(metadata.location.acquiredAt).toLocaleString()}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Altitude: {metadata.location.altitudeMeters ?? 'Unavailable'} m · Altitude accuracy: {metadata.location.altitudeAccuracyMeters ?? 'Unavailable'}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Heading: {metadata.location.headingDegrees ?? 'Unavailable'} · Speed: {metadata.location.speedMetersPerSecond ?? 'Unavailable'}</p>
-                  {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', gap: '0.4rem', marginTop: '0.65rem', color: 'var(--primary)', fontWeight: 600 }}><MapPin size={16} /> Open coordinates in maps</a>}
-                </section>
-
-                <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
-                  <strong>Image and integrity</strong>
-                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Format: {metadata.image.mimeType}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Dimensions: {metadata.image.width} × {metadata.image.height}</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Size: {(metadata.image.sizeBytes / 1024).toFixed(1)} KB</p>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.78rem', overflowWrap: 'anywhere' }}>SHA-256: {metadata.image.sha256}</p>
-                  <details style={{ marginTop: '0.6rem' }}>
-                    <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Advanced browser data</summary>
-                    <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.75rem', padding: '0.6rem', background: 'var(--bg)', borderRadius: 8 }}>{JSON.stringify(metadata.browser.userAgentHints, null, 2)}</pre>
-                  </details>
-                </section>
-
-                <section className="card" style={{ margin: 0, boxShadow: 'none', background: '#fff7ed', borderColor: '#fed7aa' }}>
-                  <strong style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', color: '#9a3412' }}><Info size={17} /> Known limitations</strong>
-                  {metadata.limitations.map((item) => <p key={item} style={{ color: '#9a3412', margin: '0.5rem 0 0', fontSize: '0.83rem' }}>{item}</p>)}
-                </section>
+              <div className="unlock-report-actions">
+                <div><strong>Capture report</strong><p>Technical details are available if you need to inspect them.</p></div>
+                <button className="btn btn-outline" onClick={downloadReport}><FileJson size={16} /> Export JSON</button>
               </div>
+              <p className="unlock-report-warning">The JSON report is unencrypted and includes exact location and device details. Share it only with trusted people.</p>
+
+              <details className="unlock-advanced">
+                <summary><span>Advanced details</span><small>Device, camera, location and verification data</small></summary>
+                <div className="unlock-advanced-content">
+                  <section>
+                    <h3>Capture</h3>
+                    <dl>
+                      <div><dt>Capture time</dt><dd>{new Date(metadata.capturedAt).toLocaleString()}</dd></div>
+                      <div><dt>Timezone</dt><dd>{metadata.timezone}</dd></div>
+                      <div><dt>Capture ID</dt><dd>{metadata.captureId}</dd></div>
+                      <div><dt>Request ID</dt><dd>{metadata.requestId}</dd></div>
+                    </dl>
+                  </section>
+                  <section>
+                    <h3>Device and browser</h3>
+                    <dl>
+                      <div><dt>Model</dt><dd>{metadata.device.model ?? 'Not exposed by browser'}</dd></div>
+                      <div><dt>Platform</dt><dd>{metadata.browser.platform} {metadata.device.platformVersion ?? ''}</dd></div>
+                      <div><dt>Architecture</dt><dd>{metadata.device.architecture ?? 'Not exposed'}</dd></div>
+                      <div><dt>Browser</dt><dd>{metadata.browser.name} {metadata.browser.version ?? ''} · {metadata.browser.vendor}</dd></div>
+                      <div><dt>Language</dt><dd>{metadata.browser.language} · {metadata.browser.languages.join(', ') || 'Unavailable'}</dd></div>
+                      <div><dt>Screen</dt><dd>{metadata.device.screen.width} × {metadata.device.screen.height} · DPR {metadata.device.screen.pixelRatio} · {metadata.device.screen.colorDepth}-bit</dd></div>
+                      <div><dt>Orientation</dt><dd>{metadata.device.screen.orientationType ?? 'Unavailable'} ({metadata.device.screen.orientationAngle ?? 'N/A'}°)</dd></div>
+                      <div><dt>CPU / memory</dt><dd>{metadata.device.hardwareConcurrency ?? 'Unavailable'} threads · {metadata.device.deviceMemoryGb ? metadata.device.deviceMemoryGb + ' GB' : 'Unavailable'}</dd></div>
+                      <div><dt>User agent</dt><dd>{metadata.browser.userAgent}</dd></div>
+                    </dl>
+                    <details className="unlock-raw-details"><summary>Browser capability data</summary><pre>{JSON.stringify(metadata.browser.userAgentHints, null, 2)}</pre></details>
+                  </section>
+                  <section>
+                    <h3>Camera</h3>
+                    <dl>
+                      <div><dt>Camera</dt><dd>{metadata.camera.label ?? 'Not exposed by browser'}</dd></div>
+                      <div><dt>Facing mode</dt><dd>{metadata.camera.facingMode ?? 'Not exposed'}</dd></div>
+                      <div><dt>Resolution</dt><dd>{metadata.camera.width ?? metadata.image.width} × {metadata.camera.height ?? metadata.image.height}</dd></div>
+                      <div><dt>Frame rate</dt><dd>{metadata.camera.frameRate ? metadata.camera.frameRate + ' FPS' : 'Unavailable'}</dd></div>
+                      <div><dt>Camera ID hash</dt><dd>{metadata.camera.deviceIdSha256 ?? 'Unavailable'}</dd></div>
+                      <div><dt>Torch / zoom</dt><dd>{metadata.camera.torchAvailable ? 'Torch available' : 'Torch not reported'} · {metadata.camera.zoomRange ? metadata.camera.zoomRange.min + '–' + metadata.camera.zoomRange.max + '× zoom' : 'Zoom unavailable'}</dd></div>
+                      <div><dt>Focus / exposure</dt><dd>{metadata.camera.focusMode ?? 'Not exposed'} · {metadata.camera.exposureMode ?? 'Not exposed'} · {metadata.camera.exposureCompensation ?? 'N/A'}</dd></div>
+                    </dl>
+                  </section>
+                  <section>
+                    <h3>Location</h3>
+                    <dl>
+                      <div><dt>Latitude</dt><dd>{metadata.location.latitude}</dd></div>
+                      <div><dt>Longitude</dt><dd>{metadata.location.longitude}</dd></div>
+                      <div><dt>Reported accuracy</dt><dd>±{metadata.location.accuracyMeters} m</dd></div>
+                      <div><dt>Location time</dt><dd>{new Date(metadata.location.acquiredAt).toLocaleString()}</dd></div>
+                      <div><dt>Altitude</dt><dd>{metadata.location.altitudeMeters ?? 'Unavailable'} m · accuracy {metadata.location.altitudeAccuracyMeters ?? 'Unavailable'}</dd></div>
+                      <div><dt>Movement</dt><dd>Heading {metadata.location.headingDegrees ?? 'Unavailable'} · speed {metadata.location.speedMetersPerSecond ?? 'Unavailable'} m/s</dd></div>
+                    </dl>
+                    {mapsUrl && <a className="unlock-map-link" href={mapsUrl} target="_blank" rel="noreferrer"><MapPin size={15} /> Open coordinates in maps</a>}
+                  </section>
+                  {metadata.session && (
+                    <section>
+                      <h3>Capture session</h3>
+                      <dl>
+                        <div><dt>Receiver page opened</dt><dd>{new Date(metadata.session.pageOpenedAt).toLocaleString()}</dd></div>
+                        <div><dt>Page to photo</dt><dd>{(metadata.session.pageToCaptureMs / 1000).toFixed(1)} seconds</dd></div>
+                        <div><dt>Camera ready to photo</dt><dd>{metadata.session.cameraReadyToCaptureMs === null ? 'Unavailable' : (metadata.session.cameraReadyToCaptureMs / 1000).toFixed(1) + ' seconds'}</dd></div>
+                        <div><dt>Permission wait</dt><dd>Camera {(metadata.session.cameraPermissionDurationMs / 1000).toFixed(1)} s · Location {(metadata.session.locationPermissionDurationMs / 1000).toFixed(1)} s</dd></div>
+                        <div><dt>Attempts</dt><dd>{metadata.session.permissionAttempts} permission · {metadata.session.captureAttempts} photo · {metadata.session.retakeCount} retake · {metadata.session.cameraSwitchCount} lens switch</dd></div>
+                      </dl>
+                    </section>
+                  )}
+                  {metadata.integrityChecks && (
+                    <section>
+                      <h3>Verification checks</h3>
+                      <dl>
+                        <div><dt>Supported browser</dt><dd>{metadata.integrityChecks.browserIdentityMatched ? 'Passed' : 'Not verified'}</dd></div>
+                        <div><dt>Mobile device</dt><dd>{metadata.integrityChecks.mobilePlatform ? 'Passed' : 'Not verified'}</dd></div>
+                        <div><dt>Live camera and advancing frames</dt><dd>{metadata.integrityChecks.cameraStreamLive && metadata.integrityChecks.cameraFrameAdvanced ? 'Passed' : 'Not verified'}</dd></div>
+                        <div><dt>Page visible and location fresh</dt><dd>{metadata.integrityChecks.pageVisible && metadata.integrityChecks.locationFresh ? 'Passed' : 'Not verified'}</dd></div>
+                        <div><dt>Virtual camera / WebDriver</dt><dd>{metadata.integrityChecks.cameraLabelFlagged ? 'Flagged' : 'Not flagged'} · {metadata.integrityChecks.webdriverDetected ? 'Detected' : 'Not detected'}</dd></div>
+                        <div><dt>Automation signals</dt><dd>{metadata.integrityChecks.automationSignals.join(', ') || 'None reported'}</dd></div>
+                      </dl>
+                      <p className="unlock-caveat">These are browser-reported signals, not device attestation. An altered device or injected feed may evade them.</p>
+                    </section>
+                  )}
+                  <section>
+                    <h3>Image and integrity</h3>
+                    <dl>
+                      <div><dt>Format</dt><dd>{metadata.image.mimeType}</dd></div>
+                      <div><dt>Dimensions</dt><dd>{metadata.image.width} × {metadata.image.height}</dd></div>
+                      <div><dt>Image size</dt><dd>{(metadata.image.sizeBytes / 1024).toFixed(1)} KB</dd></div>
+                      <div><dt>SHA-256</dt><dd>{metadata.image.sha256}</dd></div>
+                    </dl>
+                  </section>
+                  <section className="unlock-limitations">
+                    <h3>Known limitations</h3>
+                    {metadata.limitations.map((item) => <p key={item}>{item}</p>)}
+                  </section>
+                </div>
+              </details>
             </>
           ) : (
-            <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: '1rem' }}>
+            <div className="unlock-legacy-note">
               <strong>Capture report unavailable</strong>
-              <p style={{ margin: '0.5rem 0 0', fontSize: '0.88rem' }}>This is a legacy file created before metadata reports were added.</p>
+              <p>This older file was created before embedded capture reports were added.</p>
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   );
