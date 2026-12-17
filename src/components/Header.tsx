@@ -3,7 +3,7 @@ import { Home, Unlock, Settings } from 'lucide-react';
 
 const navigation = [
   { to: '/', label: 'Home', Icon: Home, end: true },
-  { to: '/unlock', label: 'Unlock', Icon: Unlock, end: false },
+  { to: '/unlock', label: 'Unlock file', Icon: Unlock, end: false },
   { to: '/settings', label: 'Settings', Icon: Settings, end: false },
 ];
 
@@ -23,6 +23,7 @@ const Header = () => (
             key={to}
             to={to}
             end={end}
+            aria-label={label}
             className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`}
           >
             <Icon size={17} strokeWidth={2} aria-hidden="true" />

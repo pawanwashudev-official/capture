@@ -1,29 +1,24 @@
 # Capture by Neubofy
 
-> Capture is a Neubofy web product for private photo requests and encrypted photo sharing.
+Capture is a browser-based tool for creating private photo-request links.
 
 ## Product
-- Product name: Capture
-- Publisher: Neubofy
-- Product URL: https://capture.neubofy.in/
-- Publisher website: https://neubofy.in/
-- Contact: contact@neubofy.in
-- Developer: Pawan Washudev — https://gravatar.com/pawanwashudevofficial
+- Website: https://capture.neubofy.in/
+- Source code: https://github.com/pawanwashudev-official/capture
+- Publisher: Neubofy — https://neubofy.in/
 
-## What it does
-A requester creates a photo request link. A recipient submits a photo from a supported mobile browser. The photo and available capture metadata are encrypted together in a .capture file for the matching requester key. The requester decrypts the file locally and can inspect its report.
+## How it works
+1. The requester creates a named request in their browser.
+2. Capture creates a public request link and keeps the matching private key in that browser.
+3. A recipient uses the link to submit a photo.
+4. The photo and browser-available capture details are encrypted for the request key.
+5. The requester unlocks the returned file locally.
 
-## Supported capture browsers
-- Android: Google Chrome
-- iPhone and iPad: Safari
+## Privacy and limitations
+- The shareable link contains the public request key, not the private decryption key.
+- Request keys are stored in the browser that created the request.
+- Browser APIs cannot prove which physical camera captured an image or certify scene authenticity.
+- Capture is not a certified evidence or identity-verification system.
 
-## Important limitations
-Browser camera APIs cannot attest which physical camera produced a stream or prove that a photo depicts a genuine, live scene. Location and device information may be unavailable, inaccurate or spoofed. Capture is not a certified evidence or identity-verification product.
-
-## Public resources
-- Product homepage: https://capture.neubofy.in/
-- Neubofy: https://neubofy.in/
-- Contact: mailto:contact@neubofy.in
-- Instagram: https://instagram.com/neubofy
-- Facebook: https://facebook.com/neubofy
-- X: https://twitter.com/neubofy
+## Contact
+Product support: support@nebofy.in

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Link as LinkIcon, Trash2, Copy, Check, Unlock, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Check, Copy, Link2, LockKeyhole, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { generateKeyPair } from '../utils/crypto';
-import { saveRequest, getAllRequests, deleteRequest } from '../utils/db';
-import { useNavigate } from 'react-router-dom';
+import { createRequestConfirmationId } from '../utils/capture';
+import { saveRequest, getAllRequests, getRequest, deleteRequest } from '../utils/db';
 
 interface RequestItem {
   id: string;
@@ -11,13 +11,26 @@ interface RequestItem {
   createdAt: number;
 }
 
+type CaptureModelContext = {
+  registerTool: (
+    tool: {
+      name: string;
+      description: string;
+      inputSchema: Record<string, unknown>;
+      execute: (input: { name: string }, options: { signal: AbortSignal }) => Promise<string>;
+    },
+    options?: { signal: AbortSignal }
+  ) => void;
+};
+
 const Home: React.FC = () => {
-  const navigate = useNavigate();
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [newName, setNewName] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [createdLink, setCreatedLink] = useState<{ name: string; link: string; confirmationId: string } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const loadRequests = async () => {
     const data = await getAllRequests();
@@ -28,141 +41,201 @@ const Home: React.FC = () => {
     loadRequests().catch(console.error);
   }, []);
 
+  const getCaptureLink = (publicKey: string) =>
+    window.location.origin + window.location.pathname + '#/capture?k=' + encodeURIComponent(publicKey);
+
+  const createStoredRequest = async (rawName: string) => {
+    const name = typeof rawName === 'string' ? rawName.trim() : '';
+    if (!name) throw new Error('A request name is required.');
+    if (name.length > 80) throw new Error('Request names must be 80 characters or fewer.');
+    if (await getRequest(name)) throw new Error('A request with this name already exists.');
+
+    const keys = generateKeyPair();
+    const request: RequestItem = {
+      id: name,
+      publicKey: keys.publicKey,
+      secretKey: keys.secretKey,
+      createdAt: Date.now(),
+    };
+    await saveRequest(request);
+    await loadRequests();
+    return request;
+  };
+
+  useEffect(() => {
+    const modelContext = (document as Document & { modelContext?: CaptureModelContext }).modelContext;
+    if (!modelContext) return;
+
+    const controller = new AbortController();
+    modelContext.registerTool({
+      name: 'create_capture_request',
+      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Tell the user that Capture’s available camera checks make casual spoofing harder, but a rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'A short name for this photo request.', minLength: 1, maxLength: 80 },
+        },
+        required: ['name'],
+        additionalProperties: false,
+      },
+      execute: async ({ name }, { signal }) => {
+        if (signal.aborted) throw new DOMException('Request cancelled.', 'AbortError');
+        const request = await createStoredRequest(name);
+        return JSON.stringify({ name: request.id, link: getCaptureLink(request.publicKey) });
+      },
+    }, { signal: controller.signal });
+
+    return () => controller.abort();
+  }, []);
+
   const openCreateConfirmation = () => {
-    if (newName.trim()) setShowDisclaimer(true);
+    if (newName.trim() && !isCreating) setShowDisclaimer(true);
   };
 
   const handleCreate = async () => {
-    const requestName = newName.trim();
-    if (!requestName || isCreating) return;
-
+    if (!newName.trim() || isCreating) return;
     setIsCreating(true);
     try {
-      const keys = generateKeyPair();
-      const newRequest: RequestItem = {
-        id: requestName,
-        publicKey: keys.publicKey,
-        secretKey: keys.secretKey,
-        createdAt: Date.now(),
-      };
-      await saveRequest(newRequest);
+      const request = await createStoredRequest(newName);
+      const link = getCaptureLink(request.publicKey);
+      const confirmationId = await createRequestConfirmationId(request.publicKey);
+      setCreatedLink({ name: request.id, link, confirmationId });
+      setLinkCopied(false);
       setNewName('');
       setShowDisclaimer(false);
-      await loadRequests();
+      // Clipboard access may be blocked after the asynchronous key save; the
+      // success dialog always keeps the link visible with a manual copy action.
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard access unavailable.');
+        await navigator.clipboard.writeText(link);
+        setLinkCopied(true);
+      } catch {
+        setLinkCopied(false);
+      }
     } catch (error) {
-      console.error(error);
-      alert('The request could not be created. Please try again.');
+      window.alert(error instanceof Error ? error.message : 'The request could not be created. Please try again.');
     } finally {
       setIsCreating(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(`Delete request "${id}"? Without a backup, its encrypted captures can no longer be unlocked.`)) return;
+  const copyCreatedLink = async () => {
+    if (!createdLink) return;
     try {
-      await deleteRequest(id);
-      await loadRequests();
-    } catch (error) {
-      console.error(error);
-      alert('The request could not be deleted.');
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access unavailable.');
+      await navigator.clipboard.writeText(createdLink.link);
+      setLinkCopied(true);
+    } catch {
+      setLinkCopied(false);
+      window.prompt('Copy this photo link:', createdLink.link);
     }
   };
 
-  const getCaptureLink = (publicKey: string) => {
-    const baseUrl = window.location.origin + window.location.pathname;
-    return `${baseUrl}#/capture?k=${encodeURIComponent(publicKey)}`;
+  const copyConfirmationId = async () => {
+    if (!createdLink) return;
+    try {
+      await navigator.clipboard.writeText(createdLink.confirmationId);
+    } catch {
+      window.prompt('Copy the request confirmation ID:', createdLink.confirmationId);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Delete request "' + id + '"? Without a backup, its encrypted captures can no longer be unlocked.')) return;
+    try {
+      await deleteRequest(id);
+      await loadRequests();
+    } catch {
+      window.alert('The request could not be deleted.');
+    }
   };
 
   const copyToClipboard = async (text: string, id: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      window.setTimeout(() => setCopiedId(null), 2000);
+      window.setTimeout(() => setCopiedId(null), 2200);
     } catch {
-      alert('Clipboard access is unavailable. Copy the link manually.');
+      window.alert('Clipboard access is unavailable. Copy the link manually.');
     }
   };
 
   return (
     <div className="home-view">
-      <section className="home-hero">
-        <span className="page-kicker"><span className="kicker-dot" /> NEUBOFY · SECURE CAPTURE</span>
-        <h1>Photo requests.<br /><span>Delivered privately.</span></h1>
-        <p>Create a private request link, share it with a recipient, and receive a photo with its capture report encrypted for you.</p>
-      </section>
-
-      <section className="card create-card">
-        <div className="section-heading">
-          <div className="section-icon"><LinkIcon size={21} /></div>
-          <div>
-            <h2>Create a photo request</h2>
-            <p>Give this request a name so you can find it later.</p>
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-hero-copy">
+          <p className="hero-eyebrow"><span className="eyebrow-mark" /> CAPTURE <span className="eyebrow-divider">/</span> BY NEUBOFY</p>
+          <h1 id="home-title">Request a photo.<br /><span>Receive it privately.</span></h1>
+          <p className="hero-description">
+            Share one link. The photo and available capture details are encrypted for your request key.
+          </p>
+          <div className="hero-facts">
+            <span><LockKeyhole size={16} aria-hidden="true" /> Encrypted for your key</span>
+            <span><ShieldAlert size={16} aria-hidden="true" /> Keys stay in this browser</span>
           </div>
         </div>
 
-        <form className="request-form" onSubmit={(event) => { event.preventDefault(); openCreateConfirmation(); }}>
-          <label htmlFor="recipient-name">REQUEST NAME</label>
-          <div className="request-form-row">
+        <aside className="creation-panel" aria-labelledby="create-request-title">
+          <div className="creation-panel-top">
+            <span className="creation-icon"><Link2 size={19} aria-hidden="true" /></span>
+            <span className="creation-label">NEW REQUEST</span>
+          </div>
+          <h2 id="create-request-title">Create a photo link</h2>
+          <p className="creation-intro">Give this request a name you will recognise.</p>
+          <form className="request-form" onSubmit={(event) => { event.preventDefault(); openCreateConfirmation(); }}>
+            <label htmlFor="recipient-name">REQUEST NAME</label>
             <input
               id="recipient-name"
               type="text"
-              placeholder="e.g. Rahul Kumar"
+              placeholder="e.g. Site inspection"
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
               maxLength={80}
               autoComplete="off"
               required
             />
-            <button className="btn btn-primary create-button" type="submit" disabled={!newName.trim()}>
-              <Plus size={18} /> Create link
+            <button className="btn btn-primary create-button" type="submit" disabled={!newName.trim() || isCreating}>
+              <Plus size={17} aria-hidden="true" /> Create request link <ArrowRight size={17} aria-hidden="true" />
             </button>
-          </div>
-          <p className="form-footnote">A private request key is generated and stored in this browser.</p>
-        </form>
+          </form>
+          <p className="creation-note"><LockKeyhole size={14} aria-hidden="true" /> Your private key is saved on this device.</p>
+        </aside>
       </section>
 
-      <button className="unlock-card" type="button" onClick={() => navigate('/unlock')}>
-        <span className="unlock-icon"><Unlock size={22} /></span>
-        <span className="unlock-copy">
-          <strong>Unlock a capture</strong>
-          <small>Open an encrypted .capture file and review its report.</small>
-        </span>
-        <span className="unlock-arrow">↗</span>
-      </button>
-
-      <section className="history-section">
-        <div className="history-heading">
-          <div><span className="section-overline">YOUR WORKSPACE</span><h2>Recent requests</h2></div>
-          <span className="history-count">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>
+      <section className="workspace-section" aria-labelledby="requests-title">
+        <div className="section-heading-row">
+          <div>
+            <span className="section-kicker">YOUR WORKSPACE</span>
+            <h2 id="requests-title">Your requests</h2>
+            <p>Saved in this browser.</p>
+          </div>
+          <span className="request-count">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>
         </div>
 
         {requests.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon"><LinkIcon size={24} /></div>
+            <span className="empty-state-icon"><Link2 size={22} aria-hidden="true" /></span>
             <strong>No requests yet</strong>
-            <p>Your created photo requests will appear here.</p>
+            <p>Create a link to get started.</p>
           </div>
         ) : (
           <div className="request-list">
-            {requests.map((req) => (
-              <article key={req.id} className="request-card">
+            {requests.map((request) => (
+              <article key={request.id} className="request-card">
                 <div className="request-card-heading">
-                  <div>
-                    <h3>{req.id}</h3>
-                    <span>{new Date(req.createdAt).toLocaleString()}</span>
+                  <div className="request-card-title">
+                    <h3>{request.id}</h3>
+                    <time dateTime={new Date(request.createdAt).toISOString()}>{new Date(request.createdAt).toLocaleString()}</time>
                   </div>
-                  <button className="icon-button delete-button" type="button" onClick={() => void handleDelete(req.id)} aria-label={`Delete request ${req.id}`} title="Delete request">
-                    <Trash2 size={17} />
+                  <button className="icon-button delete-button" type="button" onClick={() => void handleDelete(request.id)} aria-label={'Delete request ' + request.id} title="Delete request">
+                    <Trash2 size={16} aria-hidden="true" />
                   </button>
                 </div>
-                <div className="request-link-panel">
-                  <span className="request-link-label"><LinkIcon size={13} /> PRIVATE REQUEST LINK</span>
-                  <div className="request-link-row">
-                    <code>{getCaptureLink(req.publicKey)}</code>
-                    <button className="btn btn-copy" type="button" onClick={() => void copyToClipboard(getCaptureLink(req.publicKey), req.id)}>
-                      {copiedId === req.id ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}
-                    </button>
-                  </div>
+                <div className="request-link-row">
+                  <code>{getCaptureLink(request.publicKey)}</code>
+                  <button className="btn btn-copy" type="button" onClick={() => void copyToClipboard(getCaptureLink(request.publicKey), request.id)}>
+                    {copiedId === request.id ? <><Check size={15} aria-hidden="true" /> Copied</> : <><Copy size={15} aria-hidden="true" /> Copy link</>}
+                  </button>
                 </div>
               </article>
             ))}
@@ -170,38 +243,63 @@ const Home: React.FC = () => {
         )}
       </section>
 
-      <section className="seo-content" aria-labelledby="about-capture-title">
-        <span className="section-overline">ABOUT THE PRODUCT</span>
-        <h2 id="about-capture-title">Encrypted photo requests by Neubofy</h2>
-        <p>Capture lets a requester create a private link for a photo. The recipient opens it in a supported mobile browser, grants camera and location permissions, and submits an encrypted capture file. The requester uses the matching private key to decrypt the photo and its report in the browser.</p>
-        <div className="feature-grid">
-          <article><strong>Private by design</strong><p>The photo and available capture details are encrypted together for the requester.</p></article>
-          <article><strong>Local key storage</strong><p>Request keys stay in the browser that created them. Export a backup and store it securely.</p></article>
-          <article><strong>Capture report</strong><p>Review available device, camera, timestamp, image and location metadata after decryption.</p></article>
-        </div>
-        <h3>Frequently asked questions</h3>
-        <div className="answer-list">
-          <article><h4>What is Capture?</h4><p>Capture is a Neubofy product for creating private photo-request links and receiving encrypted photos with a capture report.</p></article>
-          <article><h4>Which devices can submit a photo?</h4><p>The current capture flow supports Android devices using Google Chrome and iPhone or iPad devices using Safari. Other browsers and desktop capture are not currently supported.</p></article>
-          <article><h4>Does the report prove that a photo is genuine?</h4><p>No. Browser camera and location APIs cannot prove the physical camera used, the scene shown, or the truth of device-reported metadata. Capture is not a certified evidence or identity-verification system.</p></article>
-        </div>
-      </section>
-
       {showDisclaimer && (
-        <div className="dialog-backdrop">
-          <section className="disclaimer-dialog" role="dialog" aria-modal="true" aria-labelledby="capture-disclaimer-title">
+        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDisclaimer(false); }}>
+          <section className="disclaimer-dialog" role="dialog" aria-modal="true" aria-labelledby="capture-disclaimer-title" aria-describedby="capture-disclaimer-copy">
             <div className="dialog-topline">
-              <span className="dialog-icon"><ShieldAlert size={22} /></span>
+              <span className="dialog-icon"><ShieldAlert size={21} aria-hidden="true" /></span>
               <button className="icon-button dialog-close" type="button" onClick={() => setShowDisclaimer(false)} aria-label="Close notice">×</button>
             </div>
-            <span className="section-overline">PLEASE REVIEW</span>
-            <h2 id="capture-disclaimer-title">Before you create this link</h2>
-            <p>Browsers cannot verify the physical camera or prove that a scene is genuine. Device and location details may be inaccurate or spoofed.</p>
-            <p>Use Capture for routine photo collection—not legal evidence, identity checks or other high-stakes decisions. Recipients will be asked for camera and location access.</p>
+            <span className="section-kicker">BEFORE YOU CONTINUE</span>
+            <h2 id="capture-disclaimer-title">A note about capture details</h2>
+            <p id="capture-disclaimer-copy">
+              Capture uses browser and camera checks to flag unusual inputs. Links work only on Android Chrome 120+ and iPhone/iPad Safari 16+. Advanced Neubofy spoofing protection is coming soon.
+            </p>
             <div className="dialog-actions">
-              <button className="btn btn-outline" type="button" onClick={() => setShowDisclaimer(false)} disabled={isCreating}>Cancel</button>
+              <button className="btn btn-secondary" type="button" onClick={() => setShowDisclaimer(false)} disabled={isCreating}>Go back</button>
               <button className="btn btn-primary" type="button" onClick={() => void handleCreate()} disabled={isCreating}>
                 {isCreating ? 'Creating…' : 'I understand — create link'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {createdLink && (
+        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setCreatedLink(null); setLinkCopied(false); } }}>
+          <section className="disclaimer-dialog capture-success-dialog" role="dialog" aria-modal="true" aria-labelledby="capture-link-title" aria-describedby="capture-link-instructions">
+            <div className="dialog-topline">
+              <span className="dialog-icon"><Check size={21} aria-hidden="true" /></span>
+              <button className="icon-button dialog-close" type="button" onClick={() => { setCreatedLink(null); setLinkCopied(false); }} aria-label="Close link details">×</button>
+            </div>
+            <span className="section-kicker">REQUEST CREATED</span>
+            <h2 id="capture-link-title">Your photo link is ready</h2>
+            <p>“{createdLink.name}” is saved in this browser. {linkCopied ? 'The link has been copied.' : 'Copy the link below to share it.'}</p>
+            <div className="capture-confirmation-id">
+              <span>REQUEST CONFIRMATION ID</span>
+              <code>{createdLink.confirmationId}</code>
+              <button type="button" onClick={() => void copyConfirmationId()} aria-label="Copy confirmation ID"><Copy size={14} /> Copy ID</button>
+            </div>
+            <div className="request-link-row capture-created-link-row">
+              <input
+                className="capture-created-link"
+                type="text"
+                aria-label="Created photo request link"
+                value={createdLink.link}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button className="btn btn-copy" type="button" onClick={() => void copyCreatedLink()}>
+                {linkCopied ? <><Check size={15} aria-hidden="true" /> Copied</> : <><Copy size={15} aria-hidden="true" /> Copy link</>}
+              </button>
+            </div>
+            <p id="capture-link-instructions" className="capture-link-instructions">
+              Send this link to the person taking the photo. They need Android Chrome 120+ or iPhone/iPad Safari 16+; desktop and other browsers are blocked. They take the photo and share the encrypted file with you.
+            </p>
+            <p className="capture-link-compatibility">Advanced Neubofy spoofing protection is coming soon. Current browser checks can flag unusual signals but cannot certify the camera source.</p>
+            <div className="dialog-actions">
+              <button className="btn btn-primary" type="button" onClick={() => { setCreatedLink(null); setLinkCopied(false); }}>
+                Done
               </button>
             </div>
           </section>
