@@ -497,7 +497,7 @@ const Capture: React.FC = () => {
                 <div className="capture-step"><b>01</b><span><strong>Allow camera</strong><small>Open the live camera preview.</small></span></div>
                 <div className="capture-step"><b>02</b><span><strong>Allow precise location</strong><small>Choose Precise, not Approximate. Accuracy must be within 100 metres.</small></span></div>
                 <div className="capture-step"><b>03</b><span><strong>Take and review</strong><small>Switch lenses, adjust available camera controls, then review.</small></span></div>
-                <div className="capture-step"><b>04</b><span><strong>Encrypt and send</strong><small>Save or share the encrypted .capture file with the requester.</small></span></div>
+                <div className="capture-step"><b>04</b><span><strong>Encrypt and send</strong><small>Save the encrypted .capture file and send it to the requester.</small></span></div>
               </div>
               {preciseLocationAccuracy !== null && (
                 <p className="capture-location-status">Precise location ready · ±{Math.round(preciseLocationAccuracy)} m</p>
@@ -651,7 +651,7 @@ const Capture: React.FC = () => {
           </div>
           <div className="capture-file-ready">
             <strong>{createCaptureFilename(metadata)}</strong>
-            <span>{(encryptedData.length / 1024).toFixed(1)} KB encrypted · Capture ID {metadata.captureId}</span>
+            <span>{(encryptedData.length / 1024).toFixed(1)} KB encrypted</span>
           </div>
           <div className="capture-final-actions">
             <button className="btn btn-primary" onClick={handleDownload}><Download size={18} /> Save encrypted file</button>
@@ -681,7 +681,7 @@ const Capture: React.FC = () => {
             <a href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">Open source · Inspect the code</a>.
             Photo processing and encryption happen on your device; Neubofy does not receive or store your captures.
           </p>
-          <p>Take a photo, then download or share the encrypted file.</p>
+          <p>Take a photo, then save the encrypted file and send it to the requester.</p>
         </footer>
       )}
 
