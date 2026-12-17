@@ -7,11 +7,12 @@ import SettingsView from './views/Settings';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import './App.css';
+import './product.css';
 
 const pageMetadata: Record<string, { title: string; description: string }> = {
   '/': {
-    title: 'Capture — Encrypted Photo Requests by Neubofy',
-    description: 'Create a private photo request, share a link, and receive a photo with its capture report encrypted for you. Capture by Neubofy.',
+    title: 'Capture — Private Photo Requests by Neubofy',
+    description: 'Create a private photo request link and receive a photo encrypted for your request key.',
   },
   '/capture': {
     title: 'Submit Photo — Capture by Neubofy',
@@ -19,7 +20,7 @@ const pageMetadata: Record<string, { title: string; description: string }> = {
   },
   '/unlock': {
     title: 'Unlock Capture File — Capture by Neubofy',
-    description: 'Decrypt a Capture file locally with the matching request key and review its capture report.',
+    description: 'Decrypt a Capture file locally with the matching request key.',
   },
   '/settings': {
     title: 'Settings — Capture by Neubofy',
@@ -29,27 +30,22 @@ const pageMetadata: Record<string, { title: string; description: string }> = {
 
 function RouteMetadata() {
   const { pathname } = useLocation();
-
   useEffect(() => {
     const page = pageMetadata[pathname] ?? pageMetadata['/'];
-    const isPublicLandingPage = pathname === '/';
-
     document.title = page.title;
     document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', page.description);
     document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute(
       'content',
-      isPublicLandingPage ? 'index, follow, max-image-preview:large' : 'noindex, nofollow'
+      pathname === '/' ? 'index, follow, max-image-preview:large' : 'noindex, nofollow'
     );
     document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', page.title);
     document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.setAttribute('content', page.description);
   }, [pathname]);
-
   return null;
 }
 
 function AppShell() {
   const { pathname } = useLocation();
-
   return (
     <div className="app-container">
       <RouteMetadata />
@@ -68,11 +64,7 @@ function AppShell() {
 }
 
 function App() {
-  return (
-    <Router>
-      <AppShell />
-    </Router>
-  );
+  return <Router><AppShell /></Router>;
 }
 
 export default App;
