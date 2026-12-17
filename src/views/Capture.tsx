@@ -148,11 +148,7 @@ const Capture: React.FC = () => {
       setLocation(currentLocation);
       cameraReadyAtRef.current = performance.now();
       setStage('camera');
-      if (!settings.facingMode) {
-        setNotice('Your browser does not expose which camera lens is active; this will be noted in the report.');
-      } else if (!label) {
-        setNotice('Your browser does not expose a camera name. Available camera settings will still be recorded.');
-      }
+
     } catch (err) {
       stopCamera();
       setError(err instanceof Error ? err.message : 'Unable to start the camera.');
@@ -210,8 +206,11 @@ const Capture: React.FC = () => {
     let cameraStream: MediaStream | null = null;
     try {
       const cameraStarted = performance.now();
-      cameraStream = await requestCameraStream('environment');
-      cameraPermissionDurationMsRef.current += performance.now() - cameraStarted;
+      try {
+        cameraStream = await requestCameraStream('environment');
+      } finally {
+        cameraPermissionDurationMsRef.current += performance.now() - cameraStarted;
+      }
 
       setPermissionProgress('Checking precise location…');
       const locationStarted = performance.now();
@@ -381,6 +380,7 @@ const Capture: React.FC = () => {
   const handleLock = async () => {
     if (!capturedBlob || !metadata || !publicKey) return;
     setBusy(true);
+    setCanShareFile(false);
     setError(null);
     try {
       const packaged = await encryptCapturePackage(capturedBlob, metadata, publicKey);
@@ -417,15 +417,15 @@ const Capture: React.FC = () => {
   };
 
   const handleShare = async () => {
-    if (!encryptedData || !metadata) return;
+    if (!encryptedData || !metadata || !canShareFile || !navigator.share || !navigator.canShare) return;
     const packageBuffer = new Uint8Array(encryptedData).buffer as ArrayBuffer;
     const file = new File([packageBuffer], createCaptureFilename(metadata), { type: 'application/octet-stream' });
     try {
-      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: 'Capture file', text: 'Encrypted Capture file with its capture report.' });
-      } else {
-        handleDownload();
+      if (!navigator.canShare({ files: [file] })) {
+        setError('File sharing is no longer available. Use Save encrypted file below instead.');
+        return;
       }
+      await navigator.share({ files: [file], title: 'Capture file', text: 'Encrypted Capture file with its capture report.' });
     } catch (err) {
       if (err instanceof Error && err.name !== 'AbortError') {
         setError('The share sheet could not open. Use Save encrypted file below instead.');
@@ -517,7 +517,6 @@ const Capture: React.FC = () => {
             </div>
           ) : (
             <>
-              <span className="capture-eligibility-kicker">CAPTURE REQUEST</span>
               <span className="capture-eligibility-kicker">PHOTO REQUEST</span>
               <h2>Ready to take your photo?</h2>
               <p className="capture-consent-copy">
@@ -525,7 +524,7 @@ const Capture: React.FC = () => {
               </p>
               <div className="capture-steps" aria-label="Capture steps">
                 <div className="capture-step"><b>01</b><span><strong>Allow camera</strong><small>Open the live camera preview.</small></span></div>
-                <div className="capture-step"><b>02</b><span><strong>Allow precise location</strong><small>Location accuracy must be within 100 metres.</small></span></div>
+                <div className="capture-step"><b>02</b><span><strong>Allow precise location</strong><small>Choose Precise, not Approximate. Accuracy must be within 100 metres.</small></span></div>
                 <div className="capture-step"><b>03</b><span><strong>Take and review</strong><small>Switch lenses, adjust available camera controls, then review.</small></span></div>
                 <div className="capture-step"><b>04</b><span><strong>Encrypt and send</strong><small>Save or share the encrypted .capture file with the requester.</small></span></div>
               </div>
@@ -580,9 +579,12 @@ const Capture: React.FC = () => {
                   </label>
                 )}
                 <div style={{ display: 'flex', width: '100%', maxWidth: 340, justifyContent: 'space-between', alignItems: 'center' }}>
-                  <button className="btn" style={{ width: 54, background: 'rgba(255,255,255,.2)', color: '#fff', visibility: hasTorch ? 'visible' : 'hidden' }} onClick={() => void handleTorch()}>
-                    {torchOn ? <Zap size={22} /> : <ZapOff size={22} />}
-                  </button>
+                  {hasTorch && (
+                    <button className="camera-feature-btn" type="button" onClick={() => void handleTorch()} aria-label={torchOn ? 'Turn torch off' : 'Turn torch on'} title={torchOn ? 'Turn torch off' : 'Turn torch on'}>
+                      {torchOn ? <Zap size={20} /> : <ZapOff size={20} />}
+                      <span>{torchOn ? 'Torch on' : 'Torch'}</span>
+                    </button>
+                  )}
                   <button className="shutter-btn" onClick={() => void captureFrame()} disabled={busy} aria-label="Take photo">
                     {busy ? <LoaderCircle className="spin" /> : <span className="shutter-inner" />}
                   </button>
@@ -653,12 +655,14 @@ const Capture: React.FC = () => {
           <div className="capture-final-summary">
             <div><span>PHOTO</span><strong>{metadata.image.width} × {metadata.image.height} · {(metadata.image.sizeBytes / 1024).toFixed(1)} KB</strong></div>
             <div><span>PRECISE LOCATION</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
-            <div><span>DEVICE & BROWSER</span><strong>{metadata.browser.name} {metadata.browser.version ?? ''} · {metadata.device.model ?? metadata.device.platformVersion ?? metadata.device.screen.orientationType ?? 'Details recorded'}</strong></div>
+            <div><span>DEVICE & BROWSER</span><strong>{metadata.browser.name} {metadata.browser.version ?? ''} · {metadata.device.model ?? metadata.device.platformVersion ?? 'Device details recorded'}</strong></div>
             <div><span>CAMERA</span><strong>{metadata.camera.label || 'Phone camera'} · {metadata.camera.facingMode ?? 'Lens recorded'} · {metadata.camera.width ?? metadata.image.width} × {metadata.camera.height ?? metadata.image.height}</strong></div>
             <div><span>PAGE OPENED</span><strong>{new Date(metadata.session?.pageOpenedAt ?? metadata.capturedAt).toLocaleString()}</strong></div>
+            <div><span>CAPTURED AT</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
             <div><span>TIME TO CAPTURE</span><strong>{formatDuration(metadata.session?.pageToCaptureMs ?? 0)}</strong></div>
+            <div><span>CAMERA READY TO PHOTO</span><strong>{metadata.session?.cameraReadyToCaptureMs === null || metadata.session?.cameraReadyToCaptureMs === undefined ? 'Unavailable' : formatDuration(metadata.session.cameraReadyToCaptureMs)}</strong></div>
             <div><span>RETRIES & SWITCHES</span><strong>{metadata.session?.permissionAttempts ?? 1} permission attempt(s) · {metadata.session?.captureAttempts ?? 1} photo attempt(s) · {metadata.session?.retakeCount ?? 0} retake(s) · {metadata.session?.cameraSwitchCount ?? 0} lens switch(es)</strong></div>
-            <div><span>REPORT</span><strong>Device, browser, camera, location, timestamps, image hash and capture checks</strong></div>
+            <div><span>REPORT</span><strong>Device, browser, camera, precise location, timestamps, image hash and {metadata.integrityChecks ? [metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform, metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced, metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh, metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected, !metadata.integrityChecks.cameraLabelFlagged].filter(Boolean).length + '/9 capture checks' : 'capture checks'}</strong></div>
           </div>
           <div className="capture-file-ready">
             <strong>{createCaptureFilename(metadata)}</strong>
