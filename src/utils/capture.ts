@@ -9,6 +9,30 @@ export interface LocationMetadata {
   acquiredAt: string;
 }
 
+export interface CaptureSessionMetadata {
+  pageOpenedAt: string;
+  pageToCaptureMs: number;
+  cameraReadyToCaptureMs: number | null;
+  cameraPermissionDurationMs: number;
+  locationPermissionDurationMs: number;
+  permissionAttempts: number;
+  captureAttempts: number;
+  retakeCount: number;
+  cameraSwitchCount: number;
+}
+
+export const MAX_LOCATION_ACCURACY_METERS = 100;
+
+export class LocationAccuracyError extends Error {
+  readonly accuracyMeters: number;
+
+  constructor(accuracyMeters: number) {
+    super(`Precise location is required. Your phone returned ±${Math.round(accuracyMeters)} m. Turn on Precise location for this site, then try again.`);
+    this.name = 'LocationAccuracyError';
+    this.accuracyMeters = accuracyMeters;
+  }
+}
+
 export interface CaptureMetadata {
   schemaVersion: 2;
   captureId: string;
@@ -51,8 +75,12 @@ export interface CaptureMetadata {
     aspectRatio: number | null;
     torchAvailable: boolean;
     zoomRange: { min: number; max: number } | null;
+    focusMode?: string | null;
+    exposureMode?: string | null;
+    exposureCompensation?: number | null;
   };
   location: LocationMetadata;
+  session?: CaptureSessionMetadata;
   image: {
     mimeType: string;
     width: number;
@@ -193,25 +221,32 @@ export function collectCaptureIntegrityChecks(
 export function requestCurrentLocation(): Promise<LocationMetadata> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
-      ({ coords, timestamp }) => resolve({
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        accuracyMeters: coords.accuracy,
-        altitudeMeters: coords.altitude,
-        altitudeAccuracyMeters: coords.altitudeAccuracy,
-        headingDegrees: coords.heading,
-        speedMetersPerSecond: coords.speed,
-        acquiredAt: new Date(timestamp).toISOString(),
-      }),
+      ({ coords, timestamp }) => {
+        if (!Number.isFinite(coords.accuracy) || coords.accuracy <= 0 ||
+            coords.accuracy > MAX_LOCATION_ACCURACY_METERS) {
+          reject(new LocationAccuracyError(coords.accuracy));
+          return;
+        }
+        resolve({
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          accuracyMeters: coords.accuracy,
+          altitudeMeters: coords.altitude,
+          altitudeAccuracyMeters: coords.altitudeAccuracy,
+          headingDegrees: coords.heading,
+          speedMetersPerSecond: coords.speed,
+          acquiredAt: new Date(timestamp).toISOString(),
+        });
+      },
       (error) => {
         const messages: Record<number, string> = {
-          1: 'Location permission was denied. Allow location access to continue.',
-          2: 'Your device could not determine its location. Move to an area with a GPS signal and try again.',
-          3: 'Location request timed out. Please try again.',
+          1: 'Location permission was denied. Allow precise location for this site, then try again.',
+          2: 'Your phone could not get a precise location. Move outdoors or near a window and try again.',
+          3: 'Location is taking too long. Check your phone location settings and try again.',
         };
-        reject(new Error(messages[error.code] ?? 'Unable to obtain device location.'));
+        reject(new Error(messages[error.code] ?? 'Unable to obtain precise device location.'));
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
     );
   });
 }
@@ -230,7 +265,8 @@ export async function buildCaptureMetadata(
   track: MediaStreamTrack,
   location: LocationMetadata,
   publicKey: string,
-  cameraFrameAdvanced = true
+  cameraFrameAdvanced = true,
+  session?: CaptureSessionMetadata
 ): Promise<CaptureMetadata> {
   const nav = navigator as Navigator & { userAgentData?: UserAgentDataLike; deviceMemory?: number };
   const uaData = nav.userAgentData;
@@ -304,8 +340,12 @@ export async function buildCaptureMetadata(
       aspectRatio: settings.aspectRatio ?? dimensions.width / dimensions.height,
       torchAvailable: Boolean(capabilities.torch),
       zoomRange: capabilities.zoom ? { min: capabilities.zoom.min, max: capabilities.zoom.max } : null,
+      focusMode: (settings as MediaTrackSettings & { focusMode?: string }).focusMode ?? null,
+      exposureMode: (settings as MediaTrackSettings & { exposureMode?: string }).exposureMode ?? null,
+      exposureCompensation: (settings as MediaTrackSettings & { exposureCompensation?: number }).exposureCompensation ?? null,
     },
     location,
+    session,
     integrityChecks: collectCaptureIntegrityChecks(track, location, cameraFrameAdvanced),
     image: {
       mimeType: image.type || 'image/jpeg',

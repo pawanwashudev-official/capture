@@ -218,8 +218,20 @@ const Unlock: React.FC = () => {
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', overflowWrap: 'anywhere' }}>Camera ID hash: {metadata.camera.deviceIdSha256 ?? 'Unavailable'}</p>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Torch support: {metadata.camera.torchAvailable ? 'Reported available' : 'Not reported'}</p>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Zoom range: {metadata.camera.zoomRange ? `${metadata.camera.zoomRange.min}–${metadata.camera.zoomRange.max}` : 'Unavailable'}</p>
+                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Focus mode: {metadata.camera.focusMode ?? 'Not exposed'}</p>
+                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Exposure: {metadata.camera.exposureMode ?? 'Not exposed'} · Compensation: {metadata.camera.exposureCompensation ?? 'N/A'}</p>
                 </section>
 
+                {metadata.session && (
+                  <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
+                    <strong>Capture session and timing</strong>
+                    <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Receiver page opened: {new Date(metadata.session.pageOpenedAt).toLocaleString()}</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Page opened to photo: {(metadata.session.pageToCaptureMs / 1000).toFixed(1)} seconds</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Camera ready to photo: {metadata.session.cameraReadyToCaptureMs === null ? 'Unavailable' : (metadata.session.cameraReadyToCaptureMs / 1000).toFixed(1) + ' seconds'}</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Camera permission wait: {(metadata.session.cameraPermissionDurationMs / 1000).toFixed(1)} seconds · Location permission wait: {(metadata.session.locationPermissionDurationMs / 1000).toFixed(1)} seconds</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Permission attempts: {metadata.session.permissionAttempts} · Photo attempts: {metadata.session.captureAttempts} · Retakes: {metadata.session.retakeCount} · Camera switches: {metadata.session.cameraSwitchCount}</p>
+                  </section>
+                )}
                 {metadata.integrityChecks && (
                   <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
                     <strong>Capture checks</strong>

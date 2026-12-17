@@ -49,7 +49,7 @@ function AppShell() {
   return (
     <div className="app-container">
       <RouteMetadata />
-      <Header />
+      {pathname !== '/capture' && <Header />}
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Home />} />
