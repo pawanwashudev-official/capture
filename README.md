@@ -1,53 +1,76 @@
-# 🛡️ Capture (No-Filter Capture)
+# Capture
 
-![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
-![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white)
-![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
+Capture is an experimental browser-based photo capture and encrypted file-sharing project by Neubofy.
 
-**Capture** (No-Filter Capture) is a 100% serverless, end-to-end encrypted, and database-free web application designed to restore trust in photography for high-stakes verifications (e.g., insurance claims, marriage proposals, remote verifications).
+**Important:** Capture makes best-effort checks of the browser, device, rear-facing camera and available metadata. Browser camera APIs do not provide trusted proof that a physical built-in camera produced the video stream. Virtual cameras, modified browsers, operating-system components or injected feeds may manipulate camera input. GPS and device information can also be inaccurate or spoofed. Capture does not guarantee image originality, scene authenticity, identity, or suitability as legal evidence.
 
-It guarantees that a photo is taken **live**, **unedited**, and **unaltered** through a cryptographically secure "Lock & Key" workflow.
+Native Android and iOS applications are planned and coming soon. The current version is a browser-based experiment.
 
-## 🚀 Live Demo
-[https://nf-capture.vercel.app](https://nf-capture.vercel.app)
+## What it currently does
 
-## ✨ Core Features
-- **Zero-Trust Architecture:** No database, no backend. Everything happens entirely in your browser memory.
-- **Mandatory Live Camera:** Strictly enforces hardware camera capture; the system rejects file uploads for the source image.
-- **Asymmetric Encryption (Curve25519):** Uses `tweetnacl.js` to ensure the sender cannot view or edit the photo after capture. Only the requester's private key can decrypt it.
-- **Local Private Keys:** Private keys are stored safely and locally in your browser's IndexedDB.
-- **Privacy First:** Your data never leaves your device in an unencrypted state. The output `.capture` file is completely opaque without the key.
+- Creates a requester key pair in the browser.
+- Stores request keys in the browser's IndexedDB.
+- Creates a link containing the requester's public key.
+- Allows capture only on the currently supported mobile browser combinations: Android Chrome and iOS Safari.
+- Requests fresh location permission and rear-facing camera access before capture.
+- Collects available device, browser, camera, location, image and timestamp information.
+- Creates a SHA-256 image digest.
+- Encrypts the image and capture report together into a versioned `.capture` file.
+- Shares or downloads the encrypted file.
+- Decrypts current and older `.capture` files and displays the available report.
+- Exports and imports local request-key backups.
 
-## 🛠️ The Lock & Key Workflow
-1. **Requester (Owner):** Generates a secure capture request link. The Private Key is generated and saved locally.
-2. **Sender:** Clicks the link, captures a photo using the live camera, and the app encrypts it instantly.
-3. **Distribution:** The Sender shares the resulting `.capture` file via any secure channel (WhatsApp/Email).
-4. **Unlock:** The Requester uploads the `.capture` file, and the app unlocks it using the stored local key.
+## Capture checks and limitations
 
-## 💻 Technical Stack
-- **Frontend Framework:** React + TypeScript + Vite
-- **Cryptography:** Tweetnacl.js (Curve25519)
-- **Local Storage:** IDB (IndexedDB for key storage)
-- **UI/UX:** Tailwind CSS, Framer Motion, Lucide React
+The browser version checks for HTTPS, required browser APIs, a supported mobile platform/browser, a rear-facing camera setting where exposed, and some camera labels commonly associated with virtual camera software.
 
-## 🏗️ Local Development
+These checks are compatibility and best-effort risk signals only. User-agent strings, camera labels, device details and location are controlled or reported by the browser/device and may be unavailable, misleading or spoofed. A browser cannot reliably block every external or virtual camera, prove the camera sensor identity, or attest that a live scene was not manipulated or prerecorded.
+
+GPS coordinates are collected only after the recipient grants location permission. Reported GPS accuracy is included in the capture report; it is not a guarantee of location authenticity.
+
+## Privacy and local storage
+
+- Request private keys are stored locally in IndexedDB.
+- Backups currently contain private keys in readable JSON. Store exported backups securely and do not share them.
+- The image and its capture report are encrypted together before the `.capture` file is shared.
+- Location coordinates and device information are included in that encrypted report and become visible to whoever can decrypt the file.
+- Capture does not upload the photo or report to a Capture application server as part of this workflow. The hosting provider serves the web application.
+
+## Technical stack
+
+- React, TypeScript and Vite
+- TweetNaCl for authenticated public-key encryption
+- IndexedDB via `idb`
+- Browser MediaDevices and Geolocation APIs
+- Web Crypto API for SHA-256 integrity hashes
+- Vite PWA plugin
+
+## Local development
+
 ```bash
-# Clone the repository
-git clone https://github.com/pawanwashudev-official/Capture.git
-
-# Install dependencies
+git clone https://github.com/pawanwashudev-official/capture.git
+cd capture
 npm install
-
-# Run the local development server
 npm run dev
 ```
 
-## 👨‍💻 Developer
-Developed with ❤️ by **Pawan Washudev**
-- **Email:** pawanwashudev@neubofy.in
-- **Instagram:** [@pawan_washudev](https://instagram.com/pawan_washudev)
-- **Telegram:** [@pawanwashudev](https://t.me/pawanwashudev)
+Production build:
 
-## 📄 License
-Open Source under the MIT License.
+```bash
+npm run build
+npm run lint
+```
+
+## Experimental software notice
+
+Capture is provided for testing and research. It is not a certified evidence collection system, and no guarantee is made that the captured image is original, unedited, live, from a built-in camera, or representative of a genuine scene. Do not use it as the sole basis for legal, insurance, financial, identity or other high-stakes decisions.
+
+## Developer
+
+Pawan Washudev · Neubofy
+- Email: pawanwashudev@neubofy.in
+- Instagram: [@pawan_washudev](https://instagram.com/pawan_washudev)
+
+## License
+
+The repository currently has no LICENSE file. Do not assume reuse rights until a license is added.

@@ -74,7 +74,7 @@ const Home: React.FC = () => {
     <div className="home-view">
       <section className="card">
         <h2 style={{ color: 'var(--text)', marginBottom: '0.25rem', fontWeight: 900 }}>Create Request</h2>
-        <p style={{ color: 'var(--text-light)', marginBottom: '1.5rem' }}>Generate a secure link for the client.</p>
+        <p style={{ color: 'var(--text-light)', marginBottom: '1.5rem' }}>Generate a capture request link to share with a recipient.</p>
         
         <div style={{ marginBottom: '1.25rem' }}>
           <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 800, fontSize: '0.75rem', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -104,7 +104,7 @@ const Home: React.FC = () => {
           </div>
           <div>
             <h2 style={{ margin: 0, color: 'white', fontSize: '1.25rem', fontWeight: 800 }}>Unlock Photo</h2>
-            <p style={{ margin: 0, color: '#fff', fontSize: '0.85rem', fontWeight: 500 }}>Verify a photo you received.</p>
+            <p style={{ margin: 0, color: '#fff', fontSize: '0.85rem', fontWeight: 500 }}>Decrypt an encrypted Capture file and review its report.</p>
           </div>
         </div>
       </section>

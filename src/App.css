@@ -409,3 +409,40 @@ video.mirror {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+
+.experimental-notice {
+  max-width: 800px;
+  margin: 2.5rem auto 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  background: #fff7ed;
+  color: #9a3412;
+  text-align: left;
+}
+
+.experimental-notice strong {
+  display: block;
+  margin-bottom: 0.55rem;
+  color: #9a3412;
+}
+
+.experimental-notice p {
+  margin: 0;
+  color: #9a3412;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.experimental-notice .platform-coming-soon {
+  margin-top: 0.75rem;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .experimental-notice {
+    margin: 2rem 0 0;
+    padding: 1rem;
+  }
+}
