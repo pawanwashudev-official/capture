@@ -46,10 +46,11 @@ function RouteMetadata() {
 
 function AppShell() {
   const { pathname } = useLocation();
+  const isReceiverCapturePage = pathname.replace(/\/+$/, '') === '/capture';
   return (
     <div className="app-container">
       <RouteMetadata />
-      {pathname !== '/capture' && <Header />}
+      {!isReceiverCapturePage && <Header />}
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -58,7 +59,7 @@ function AppShell() {
           <Route path="/settings" element={<SettingsView />} />
         </Routes>
       </main>
-      {pathname !== '/capture' && <Footer />}
+      {!isReceiverCapturePage && <Footer />}
     </div>
   );
 }
