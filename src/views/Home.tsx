@@ -68,7 +68,7 @@ const Home: React.FC = () => {
     const controller = new AbortController();
     modelContext.registerTool({
       name: 'create_capture_request',
-      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Tell the user that Capture's available camera checks make casual spoofing harder, but a rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.',
+      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Tell the user that Capture’s available camera checks make casual spoofing harder, but a rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.',
       inputSchema: {
         type: 'object',
         properties: {

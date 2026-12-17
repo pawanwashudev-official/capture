@@ -168,7 +168,7 @@ const Unlock: React.FC = () => {
             </div>
             <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>
               {decrypted.metadataIntegrity === 'verified'
-                ? 'The encrypted package authenticated and the image SHA-256 matches its report. This verifies the file's internal integrity, not its original camera source: a rooted device, modified browser or injected feed could still bypass capture checks.'
+                ? 'The encrypted package authenticated and the image SHA-256 matches its report. This verifies the file’s internal integrity, not its original camera source: a rooted device, modified browser or injected feed could still bypass capture checks.'
                 : decrypted.metadataIntegrity === 'legacy'
                   ? 'This older file contains no embedded capture report. Its encrypted image was decrypted successfully.'
                   : 'The package did not provide a verifiable capture report.'}
