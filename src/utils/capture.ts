@@ -218,36 +218,82 @@ export function collectCaptureIntegrityChecks(
   };
 }
 
-export function requestCurrentLocation(): Promise<LocationMetadata> {
+export function requestCurrentLocation(
+  onAccuracyUpdate?: (accuracyMeters: number) => void
+): Promise<LocationMetadata> {
   return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      ({ coords, timestamp }) => {
-        if (!Number.isFinite(coords.accuracy) || coords.accuracy <= 0 ||
-            coords.accuracy > MAX_LOCATION_ACCURACY_METERS) {
-          reject(new LocationAccuracyError(coords.accuracy));
-          return;
+    const LOCATION_WAIT_MS = 60000;
+    let watchId: number | null = null;
+    let timeoutId: number | null = null;
+    let settled = false;
+    let bestPosition: GeolocationPosition | null = null;
+
+    const cleanup = () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    };
+
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      callback();
+    };
+
+    const toMetadata = (position: GeolocationPosition): LocationMetadata => {
+      const { coords, timestamp } = position;
+      return {
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracyMeters: coords.accuracy,
+        altitudeMeters: coords.altitude,
+        altitudeAccuracyMeters: coords.altitudeAccuracy,
+        headingDegrees: coords.heading,
+        speedMetersPerSecond: coords.speed,
+        acquiredAt: new Date(timestamp).toISOString(),
+      };
+    };
+
+    timeoutId = window.setTimeout(() => {
+      finish(() => {
+        if (bestPosition) {
+          reject(new LocationAccuracyError(bestPosition.coords.accuracy));
+        } else {
+          reject(new Error('Your phone could not determine its location. Check location services, move outdoors or near a window, and try again.'));
         }
-        resolve({
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          accuracyMeters: coords.accuracy,
-          altitudeMeters: coords.altitude,
-          altitudeAccuracyMeters: coords.altitudeAccuracy,
-          headingDegrees: coords.heading,
-          speedMetersPerSecond: coords.speed,
-          acquiredAt: new Date(timestamp).toISOString(),
-        });
-      },
-      (error) => {
-        const messages: Record<number, string> = {
-          1: 'Location permission was denied. Allow precise location for this site, then try again.',
-          2: 'Your phone could not get a precise location. Move outdoors or near a window and try again.',
-          3: 'Location is taking too long. Check your phone location settings and try again.',
-        };
-        reject(new Error(messages[error.code] ?? 'Unable to obtain precise device location.'));
-      },
-      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
-    );
+      });
+    }, LOCATION_WAIT_MS);
+
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          if (settled) return;
+          const accuracy = position.coords.accuracy;
+          if (!Number.isFinite(accuracy) || accuracy <= 0) return;
+
+          if (!bestPosition || accuracy < bestPosition.coords.accuracy) {
+            bestPosition = position;
+            onAccuracyUpdate?.(accuracy);
+          }
+
+          if (accuracy <= MAX_LOCATION_ACCURACY_METERS) {
+            finish(() => resolve(toMetadata(position)));
+          }
+        },
+        (error) => {
+          if (settled || error.code !== error.PERMISSION_DENIED) return;
+          const messages: Record<number, string> = {
+            1: 'Location permission was denied. Allow location access for this site and enable Precise location in your phone settings.',
+            2: 'Your phone could not determine its location yet. Move outdoors or near a window and try again.',
+            3: 'Location is taking longer than expected. Keep the page open while your phone searches for GPS.',
+          };
+          finish(() => reject(new Error(messages[error.code] ?? 'Unable to obtain device location.')));
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+    } catch {
+      finish(() => reject(new Error('This browser could not start location tracking. Check its location permissions and try again.')));
+    }
   });
 }
 

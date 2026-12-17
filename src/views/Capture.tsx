@@ -216,7 +216,10 @@ const Capture: React.FC = () => {
       const locationStarted = performance.now();
       let currentLocation: LocationMetadata;
       try {
-        currentLocation = await requestCurrentLocation();
+        currentLocation = await requestCurrentLocation((accuracy) => {
+          setPreciseLocationAccuracy(accuracy);
+          setPermissionProgress(`Waiting for precise GPS… ±${Math.round(accuracy)} m`);
+        });
       } finally {
         locationPermissionDurationMsRef.current += performance.now() - locationStarted;
       }
