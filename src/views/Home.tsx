@@ -28,6 +28,8 @@ const Home: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [createdLink, setCreatedLink] = useState<{ name: string; link: string } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const loadRequests = async () => {
     const data = await getAllRequests();
@@ -93,13 +95,37 @@ const Home: React.FC = () => {
     if (!newName.trim() || isCreating) return;
     setIsCreating(true);
     try {
-      await createStoredRequest(newName);
+      const request = await createStoredRequest(newName);
+      const link = getCaptureLink(request.publicKey);
+      setCreatedLink({ name: request.id, link });
+      setLinkCopied(false);
       setNewName('');
       setShowDisclaimer(false);
+      // Clipboard access may be blocked after the asynchronous key save; the
+      // success dialog always keeps the link visible with a manual copy action.
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard access unavailable.');
+        await navigator.clipboard.writeText(link);
+        setLinkCopied(true);
+      } catch {
+        setLinkCopied(false);
+      }
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'The request could not be created. Please try again.');
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const copyCreatedLink = async () => {
+    if (!createdLink) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access unavailable.');
+      await navigator.clipboard.writeText(createdLink.link);
+      setLinkCopied(true);
+    } catch {
+      setLinkCopied(false);
+      window.prompt('Copy this photo link:', createdLink.link);
     }
   };
 
@@ -222,6 +248,41 @@ const Home: React.FC = () => {
               <button className="btn btn-secondary" type="button" onClick={() => setShowDisclaimer(false)} disabled={isCreating}>Go back</button>
               <button className="btn btn-primary" type="button" onClick={() => void handleCreate()} disabled={isCreating}>
                 {isCreating ? 'Creating…' : 'I understand — create link'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {createdLink && (
+        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setCreatedLink(null); setLinkCopied(false); } }}>
+          <section className="disclaimer-dialog capture-success-dialog" role="dialog" aria-modal="true" aria-labelledby="capture-link-title" aria-describedby="capture-link-instructions">
+            <div className="dialog-topline">
+              <span className="dialog-icon"><Check size={21} aria-hidden="true" /></span>
+              <button className="icon-button dialog-close" type="button" onClick={() => { setCreatedLink(null); setLinkCopied(false); }} aria-label="Close link details">×</button>
+            </div>
+            <span className="section-kicker">REQUEST CREATED</span>
+            <h2 id="capture-link-title">Your photo link is ready</h2>
+            <p>“{createdLink.name}” is saved in this browser. {linkCopied ? 'The link has been copied.' : 'Copy the link below to share it.'}</p>
+            <div className="request-link-row capture-created-link-row">
+              <input
+                className="capture-created-link"
+                type="text"
+                aria-label="Created photo request link"
+                value={createdLink.link}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button className="btn btn-copy" type="button" onClick={() => void copyCreatedLink()}>
+                {linkCopied ? <><Check size={15} aria-hidden="true" /> Copied</> : <><Copy size={15} aria-hidden="true" /> Copy link</>}
+              </button>
+            </div>
+            <p id="capture-link-instructions" className="capture-link-instructions">
+              Send it to the person taking the photo. They open it on a supported phone, allow camera and location, then send you the encrypted file. Return here to unlock it.
+            </p>
+            <div className="dialog-actions">
+              <button className="btn btn-primary" type="button" onClick={() => { setCreatedLink(null); setLinkCopied(false); }}>
+                Done
               </button>
             </div>
           </section>

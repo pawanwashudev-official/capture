@@ -272,3 +272,13 @@ a { color: inherit; }
   .capture-eligibility-card { padding: 23px 19px; }
   .capture-privacy-footer { margin-top: 19px; padding-top: 14px; font-size: .72rem; }
 }
+
+/* Keep a newly created request link visible and easy to copy in the success dialog. */
+.capture-created-link-row { align-items: stretch; margin-top: 16px; }
+.capture-created-link { flex: 1 1 auto; width: 0; min-width: 0; padding: 0 5px; border: 0; outline: none; color: #535D65; background: transparent; font: .68rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.capture-created-link:focus { color: #202428; }
+.disclaimer-dialog .capture-link-instructions { margin-top: 14px; }
+.disclaimer-dialog .capture-link-status { margin-top: 9px; color: #F08A4B; font-size: .78rem; }
+@media (max-width:390px) {
+  .capture-created-link-row .capture-created-link { flex-basis: 100%; width: 100%; min-height: 32px; }
+}
