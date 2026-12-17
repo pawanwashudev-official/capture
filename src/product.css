@@ -282,3 +282,38 @@ a { color: inherit; }
 @media (max-width:390px) {
   .capture-created-link-row .capture-created-link { flex-basis: 100%; width: 100%; min-height: 32px; }
 }
+
+
+/* Mobile-first navigation and capture controls. */
+.capture-confirmation-id{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;margin-top:14px;padding:12px 13px;border:1px solid #3A4147;border-radius:10px;background:#101418}
+.capture-confirmation-id span{grid-column:1/-1;color:#F08A4B;font-size:.61rem;font-weight:800;letter-spacing:.13em}
+.capture-confirmation-id code{min-width:0;overflow-wrap:anywhere;color:#F5F6F6;font:.8rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em}
+.capture-confirmation-id button{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:5px 8px;border:1px solid #414A51;border-radius:7px;color:#E1E6E9;background:#20262B;font-size:.7rem;cursor:pointer}
+.capture-link-compatibility{margin-top:12px!important;color:#AEB8BF!important;font-size:.76rem!important;line-height:1.55!important}
+.camera-switch-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:54px;min-height:50px;padding:4px;border:1px solid rgba(255,255,255,.22);border-radius:12px;color:#FFF;background:rgba(255,255,255,.12);font-size:.65rem;font-weight:700;cursor:pointer}
+.camera-switch-btn:disabled{opacity:.45}
+.capture-check-summary{display:grid;gap:4px;margin:14px 0;padding:12px 14px;border:1px solid #DCE3DF;border-radius:10px;color:#405049;background:#F4F8F5;font-size:.82rem}
+.capture-check-summary strong{color:#26372E}
+.capture-check-summary small{color:#65756C;line-height:1.5}
+@media(max-width:760px){
+  .header-content{min-height:60px;padding:0 17px}
+  .primary-nav{position:fixed;z-index:1000;right:0;bottom:0;left:0;display:flex;justify-content:space-around;gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));border-top:1px solid #30363C;background:rgba(11,13,16,.97);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+  .nav-item{flex:1 1 0;flex-direction:column;gap:3px;min-height:49px;padding:4px 3px;font-size:.68rem}
+  .main-content{padding:28px 16px calc(98px + env(safe-area-inset-bottom))}
+  .site-footer{margin-bottom:calc(62px + env(safe-area-inset-bottom))}
+  .capture-view{width:100%}
+  .capture-eligibility-card{width:100%}
+  .capture-view>.card{padding:20px 16px}
+  .capture-view-camera .camera-top-bar{gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 22px}
+  .capture-view-camera .camera-bottom-bar{padding:18px 16px calc(env(safe-area-inset-bottom) + 22px)}
+  .capture-view-camera .shutter-btn{width:70px;height:70px}
+}
+@media(max-width:390px){
+  .brand-wordmark{display:flex}
+  .brand-wordmark strong{font-size:.7rem}
+  .brand-wordmark small{font-size:.48rem}
+  .nav-item span{display:block}
+  .nav-item{width:auto;padding:4px 2px}
+  .capture-confirmation-id code{font-size:.72rem}
+  .capture-view-camera .ratio-option{padding:.42rem .5rem;font-size:.7rem}
+}

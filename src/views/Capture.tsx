@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle, Camera, Download, LoaderCircle,
-  ShieldCheck, Share2, Zap, ZapOff
+  ShieldCheck, Share2, SwitchCamera, Zap, ZapOff
 } from 'lucide-react';
-import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, type CaptureEligibility, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
+import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, isKnownVirtualCameraLabel, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
 import { encryptCapturePackage } from '../utils/crypto';
 
 type AspectRatio = 'Sensor' | '1:1' | '4:3' | '16:9' | '9:16';
@@ -19,7 +19,7 @@ const Capture: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  const [eligibility] = useState<CaptureEligibility>(() => assessCaptureEligibility());
+  const eligibility = assessCaptureEligibility();
   const [stage, setStage] = useState<Stage>('eligibility');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +37,7 @@ const Capture: React.FC = () => {
   const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [showFlash, setShowFlash] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -49,25 +50,28 @@ const Capture: React.FC = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
-  const startCamera = async (currentLocation: LocationMetadata, providedStream?: MediaStream) => {
+  const startCamera = async (
+    currentLocation: LocationMetadata,
+    providedStream?: MediaStream,
+    requestedFacing: 'environment' | 'user' = 'environment'
+  ) => {
     setBusy(true);
     setError(null);
     setNotice(null);
+    stopCamera();
     try {
       const mediaDevices = navigator.mediaDevices;
       if (!mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable in this browser.');
 
-      // Exact rear-facing request: do not silently fall back to a front camera.
       const mediaStream = providedStream ?? await mediaDevices.getUserMedia({
         video: {
-          facingMode: { exact: 'environment' },
+          facingMode: { ideal: requestedFacing },
           width: { ideal: 1920 },
           height: { ideal: 1080 },
         },
         audio: false,
       });
 
-      // Retain immediately so every failure path can stop the acquired camera stream.
       streamRef.current = mediaStream;
       const track = mediaStream.getVideoTracks()[0];
       if (!track) {
@@ -76,16 +80,10 @@ const Capture: React.FC = () => {
       }
 
       const settings = track.getSettings() as MediaTrackSettings & { zoom?: number };
-      if (settings.facingMode !== 'environment') {
-        mediaStream.getTracks().forEach((item) => item.stop());
-        throw new Error('The browser did not confirm a rear-facing camera. This device cannot pass the current capture checks.');
-      }
-
       const label = track.label || '';
-      const suspiciousSource = /(virtual|external|usb camera|obs|manycam|droidcam|snap camera|xsplit|iriun|ivcam)/i.test(label);
-      if (suspiciousSource) {
+      if (isKnownVirtualCameraLabel(label)) {
         mediaStream.getTracks().forEach((item) => item.stop());
-        throw new Error('The selected camera is identified as a virtual camera. Capture is blocked.');
+        throw new Error('A known virtual-camera source was detected. Choose a built-in phone camera to continue.');
       }
 
       if (!videoRef.current) throw new Error('Camera preview could not be initialized.');
@@ -108,9 +106,16 @@ const Capture: React.FC = () => {
       setHasTorch(Boolean(capabilities.torch));
       setZoomRange(capabilities.zoom ? { min: capabilities.zoom.min, max: capabilities.zoom.max } : null);
       setZoom(settings.zoom ?? capabilities.zoom?.min ?? 1);
+      setCameraFacing(settings.facingMode === 'user' || settings.facingMode === 'environment'
+        ? settings.facingMode
+        : requestedFacing);
       setLocation(currentLocation);
       setStage('camera');
-      if (!label) setNotice('Your browser does not expose a camera name. The available camera settings will still be recorded.');
+      if (!settings.facingMode) {
+        setNotice('Your browser does not expose which camera lens is active; this will be noted in the report.');
+      } else if (!label) {
+        setNotice('Your browser does not expose a camera name. Available camera settings will still be recorded.');
+      }
     } catch (err) {
       stopCamera();
       setError(err instanceof Error ? err.message : 'Unable to start the camera.');
@@ -124,8 +129,9 @@ const Capture: React.FC = () => {
       setError('This capture link is invalid or incomplete.');
       return;
     }
-    if (!eligibility.allowed) {
-      setError(eligibility.reason ?? 'This device or browser is not supported.');
+    const currentEligibility = assessCaptureEligibility();
+    if (!currentEligibility.allowed) {
+      setError(currentEligibility.reason ?? 'This device or browser is not supported.');
       return;
     }
 
@@ -136,7 +142,7 @@ const Capture: React.FC = () => {
       // Then request a fresh location. If either step fails, no stream is retained.
       const cameraStream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: { exact: 'environment' },
+          facingMode: { ideal: 'environment' },
           width: { ideal: 1920 },
           height: { ideal: 1080 },
         },
@@ -144,7 +150,7 @@ const Capture: React.FC = () => {
       });
       try {
         const currentLocation = await requestCurrentLocation();
-        await startCamera(currentLocation, cameraStream);
+        await startCamera(currentLocation, cameraStream, 'environment');
       } catch (permissionError) {
         cameraStream.getTracks().forEach((track) => track.stop());
         throw permissionError;
@@ -172,43 +178,68 @@ const Capture: React.FC = () => {
   };
 
   const captureFrame = async () => {
+    if (busy) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    const track = streamRef.current?.getVideoTracks()[0];
-    if (!video || !canvas || !track || !location || video.paused || video.ended || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      setError('A live camera frame is not available. Please restart the camera.');
+    const stream = streamRef.current;
+    const track = stream?.getVideoTracks()[0];
+    if (!video || !canvas || !stream || !track || !location ||
+        !stream.active || track.readyState !== 'live' || !track.enabled || track.muted ||
+        video.srcObject !== stream || video.paused || video.ended ||
+        video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+        document.visibilityState !== 'visible') {
+      setError('A visible, live camera stream is required. Please restart the camera and try again.');
       return;
     }
 
-    const targetRatio = getTargetRatio();
-    const sourceWidth = video.videoWidth;
-    const sourceHeight = video.videoHeight;
-    if (!sourceWidth || !sourceHeight) {
-      setError('The camera has not produced a valid frame yet.');
+    const currentEligibility = assessCaptureEligibility();
+    if (!currentEligibility.allowed) {
+      setError(currentEligibility.reason ?? 'The browser or device no longer passes the required checks.');
       return;
     }
-
-    let drawWidth = sourceWidth;
-    let drawHeight = sourceHeight;
-    if (sourceWidth / sourceHeight > targetRatio) drawWidth = sourceHeight * targetRatio;
-    else drawHeight = sourceWidth / targetRatio;
-
-    canvas.width = Math.round(drawWidth);
-    canvas.height = Math.round(drawHeight);
-    const context = canvas.getContext('2d');
-    if (!context) {
-      setError('Image processing is unavailable in this browser.');
-      return;
-    }
-
-    const sourceX = (sourceWidth - drawWidth) / 2;
-    const sourceY = (sourceHeight - drawHeight) / 2;
-    context.drawImage(video, sourceX, sourceY, drawWidth, drawHeight, 0, 0, canvas.width, canvas.height);
-    setShowFlash(true);
-    window.setTimeout(() => setShowFlash(false), 250);
 
     setBusy(true);
+    setError(null);
     try {
+      const initialVideoTime = video.currentTime;
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
+      const cameraFrameAdvanced = video.currentTime > initialVideoTime + 0.01 &&
+        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        track.readyState === 'live' && !track.muted;
+      if (!cameraFrameAdvanced) throw new Error('The camera feed did not advance. Restart the camera before taking a photo.');
+
+      let currentLocation = location;
+      const locationAge = Date.now() - new Date(location.acquiredAt).getTime();
+      if (!Number.isFinite(locationAge) || locationAge > 120000 || locationAge < -5000) {
+        currentLocation = await requestCurrentLocation();
+        setLocation(currentLocation);
+      }
+
+      const targetRatio = getTargetRatio();
+      const sourceWidth = video.videoWidth;
+      const sourceHeight = video.videoHeight;
+      if (!sourceWidth || !sourceHeight || sourceWidth > 20000 || sourceHeight > 20000) {
+        throw new Error('The camera returned invalid image dimensions.');
+      }
+
+      let drawWidth = sourceWidth;
+      let drawHeight = sourceHeight;
+      if (sourceWidth / sourceHeight > targetRatio) drawWidth = sourceHeight * targetRatio;
+      else drawHeight = sourceWidth / targetRatio;
+
+      canvas.width = Math.round(drawWidth);
+      canvas.height = Math.round(drawHeight);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Image processing is unavailable in this browser.');
+
+      context.filter = 'none';
+      context.globalAlpha = 1;
+      const sourceX = (sourceWidth - drawWidth) / 2;
+      const sourceY = (sourceHeight - drawHeight) / 2;
+      context.drawImage(video, sourceX, sourceY, drawWidth, drawHeight, 0, 0, canvas.width, canvas.height);
+      setShowFlash(true);
+      window.setTimeout(() => setShowFlash(false), 250);
+
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Could not create the captured image.')), 'image/jpeg', 0.96);
       });
@@ -216,9 +247,17 @@ const Capture: React.FC = () => {
         blob,
         { width: canvas.width, height: canvas.height },
         track,
-        location,
-        publicKey ?? ''
+        currentLocation,
+        publicKey ?? '',
+        cameraFrameAdvanced
       );
+      const checks = captureMetadata.integrityChecks;
+      if (!checks || !checks.browserIdentityMatched || !checks.mobilePlatform ||
+          checks.webdriverDetected || !checks.cameraStreamLive || !checks.cameraFrameAdvanced ||
+          checks.cameraLabelFlagged || !checks.pageVisible || !checks.locationFresh || !checks.locationValid) {
+        throw new Error('One or more capture checks did not pass. Reopen the link in supported mobile Chrome or Safari and try again.');
+      }
+
       setCapturedBlob(blob);
       setMetadata(captureMetadata);
       setPreviewUrl(URL.createObjectURL(blob));
@@ -238,7 +277,13 @@ const Capture: React.FC = () => {
     setEncryptedData(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
-    await startCamera(location);
+    await startCamera(location, undefined, cameraFacing);
+  };
+
+  const handleSwitchCamera = async () => {
+    if (!location || busy) return;
+    const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+    await startCamera(location, undefined, nextFacing);
   };
 
   const handleLock = async () => {
@@ -341,19 +386,17 @@ const Capture: React.FC = () => {
             <div className="capture-unsupported">
               <span className="capture-eligibility-icon"><Camera size={23} aria-hidden="true" /></span>
               <h2>Device or browser not compatible</h2>
-              <p>Open this link on a mobile device using Android Chrome or iPhone Safari.</p>
+              <p>Open this link on Android Chrome 120+ or iPhone/iPad Safari 16+. Desktop, in-app and other browsers are not supported.</p>
             </div>
           ) : (
             <>
               <span className="capture-eligibility-kicker">CAPTURE REQUEST</span>
               <h2>Take a photo now</h2>
               <p className="capture-consent-copy">
-                Allow camera and location access. Capture uses your rear camera and adds
-                available device, browser, camera, location and timestamp details.
-                The request owner can view these details with the photo after unlocking it.
+                Allow camera and location access. Take a live photo, review it, then share the encrypted file with the requester.
               </p>
               <p className="capture-consent-note">
-                Capture uses available camera checks to make casual spoofing harder. A rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.
+                Android Chrome 120+ or iPhone/iPad Safari 16+ only. Desktop, in-app and other Chromium browsers are blocked. Use either camera and supported zoom/torch controls; Capture adds no filters. Advanced Neubofy spoofing protection is coming soon.
               </p>
               <button className="btn btn-primary capture-permission-button" onClick={handleConsentAndPermissions} disabled={busy}>
                 {busy ? <><LoaderCircle className="spin" size={18} /> Requesting access…</> : 'Allow camera & location'}
@@ -393,7 +436,17 @@ const Capture: React.FC = () => {
                   <button className="shutter-btn" onClick={() => void captureFrame()} disabled={busy} aria-label="Take photo">
                     {busy ? <LoaderCircle className="spin" /> : <span className="shutter-inner" />}
                   </button>
-                  <span style={{ width: 54, color: '#fff', textAlign: 'center', fontSize: 11 }}>REAR</span>
+                  <button
+                    className="camera-switch-btn"
+                    type="button"
+                    onClick={() => void handleSwitchCamera()}
+                    disabled={busy}
+                    aria-label={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to rear camera'}
+                    title={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to rear camera'}
+                  >
+                    <SwitchCamera size={21} aria-hidden="true" />
+                    <span>{cameraFacing === 'environment' ? 'Front' : 'Rear'}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -411,6 +464,26 @@ const Capture: React.FC = () => {
             <p style={{ margin: '0.35rem 0', fontSize: '0.85rem' }}>{metadata.camera.label || 'Camera name unavailable'} · {metadata.image.width} × {metadata.image.height}</p>
             <p style={{ margin: 0, fontSize: '0.85rem' }}>Location accuracy: ±{Math.round(metadata.location.accuracyMeters)} m</p>
           </div>
+          {metadata.integrityChecks && (
+            <div className="capture-check-summary" role="status">
+              <strong>Capture checks recorded</strong>
+              <span>{[
+                metadata.integrityChecks.browserIdentityMatched,
+                metadata.integrityChecks.mobilePlatform,
+                metadata.integrityChecks.cameraStreamLive,
+                metadata.integrityChecks.cameraFrameAdvanced,
+                metadata.integrityChecks.pageVisible,
+                metadata.integrityChecks.locationFresh,
+                metadata.integrityChecks.locationValid,
+                !metadata.integrityChecks.webdriverDetected,
+                !metadata.integrityChecks.cameraLabelFlagged,
+              ].filter(Boolean).length} of 9 checks passed</span>
+              {metadata.integrityChecks.automationSignals.length > 0 && (
+                <small>Unusual browser markers: {metadata.integrityChecks.automationSignals.join(', ')}</small>
+              )}
+              <small>These checks add review context; they cannot prove a physical camera or unmodified device.</small>
+            </div>
+          )}
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <button className="btn btn-outline" onClick={() => void handleRetake()} disabled={busy}>Retake</button>
             <button className="btn btn-primary" onClick={() => void handleLock()} disabled={busy}>

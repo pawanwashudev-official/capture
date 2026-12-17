@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, Link2, LockKeyhole, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { generateKeyPair } from '../utils/crypto';
+import { createRequestConfirmationId } from '../utils/capture';
 import { saveRequest, getAllRequests, getRequest, deleteRequest } from '../utils/db';
 
 interface RequestItem {
@@ -28,7 +29,7 @@ const Home: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [createdLink, setCreatedLink] = useState<{ name: string; link: string } | null>(null);
+  const [createdLink, setCreatedLink] = useState<{ name: string; link: string; confirmationId: string } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
 
   const loadRequests = async () => {
@@ -97,7 +98,8 @@ const Home: React.FC = () => {
     try {
       const request = await createStoredRequest(newName);
       const link = getCaptureLink(request.publicKey);
-      setCreatedLink({ name: request.id, link });
+      const confirmationId = await createRequestConfirmationId(request.publicKey);
+      setCreatedLink({ name: request.id, link, confirmationId });
       setLinkCopied(false);
       setNewName('');
       setShowDisclaimer(false);
@@ -126,6 +128,15 @@ const Home: React.FC = () => {
     } catch {
       setLinkCopied(false);
       window.prompt('Copy this photo link:', createdLink.link);
+    }
+  };
+
+  const copyConfirmationId = async () => {
+    if (!createdLink) return;
+    try {
+      await navigator.clipboard.writeText(createdLink.confirmationId);
+    } catch {
+      window.prompt('Copy the request confirmation ID:', createdLink.confirmationId);
     }
   };
 
@@ -242,7 +253,7 @@ const Home: React.FC = () => {
             <span className="section-kicker">BEFORE YOU CONTINUE</span>
             <h2 id="capture-disclaimer-title">A note about capture details</h2>
             <p id="capture-disclaimer-copy">
-              Capture applies available camera and device checks to make casual spoofing harder and records context for review. A rooted device, modified browser or injected camera feed could still bypass these checks, so authenticity cannot be guaranteed. Treat the report as supporting context, not certified proof.
+              Capture uses browser and camera checks to flag unusual inputs. Links work only on Android Chrome 120+ and iPhone/iPad Safari 16+. Advanced Neubofy spoofing protection is coming soon.
             </p>
             <div className="dialog-actions">
               <button className="btn btn-secondary" type="button" onClick={() => setShowDisclaimer(false)} disabled={isCreating}>Go back</button>
@@ -264,6 +275,11 @@ const Home: React.FC = () => {
             <span className="section-kicker">REQUEST CREATED</span>
             <h2 id="capture-link-title">Your photo link is ready</h2>
             <p>“{createdLink.name}” is saved in this browser. {linkCopied ? 'The link has been copied.' : 'Copy the link below to share it.'}</p>
+            <div className="capture-confirmation-id">
+              <span>REQUEST CONFIRMATION ID</span>
+              <code>{createdLink.confirmationId}</code>
+              <button type="button" onClick={() => void copyConfirmationId()} aria-label="Copy confirmation ID"><Copy size={14} /> Copy ID</button>
+            </div>
             <div className="request-link-row capture-created-link-row">
               <input
                 className="capture-created-link"
@@ -278,8 +294,9 @@ const Home: React.FC = () => {
               </button>
             </div>
             <p id="capture-link-instructions" className="capture-link-instructions">
-              Send it to the person taking the photo. They open it on a supported phone, allow camera and location, then send you the encrypted file. Return here to unlock it.
+              Send this link to the person taking the photo. They need Android Chrome 120+ or iPhone/iPad Safari 16+; desktop and other browsers are blocked. They take the photo and share the encrypted file with you.
             </p>
+            <p className="capture-link-compatibility">Advanced Neubofy spoofing protection is coming soon. Current browser checks can flag unusual signals but cannot certify the camera source.</p>
             <div className="dialog-actions">
               <button className="btn btn-primary" type="button" onClick={() => { setCreatedLink(null); setLinkCopied(false); }}>
                 Done

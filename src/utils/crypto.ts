@@ -1,5 +1,5 @@
 import nacl from 'tweetnacl';
-import type { CaptureMetadata } from './capture';
+import { createRequestConfirmationId, type CaptureMetadata } from './capture';
 
 const MAGIC = new TextEncoder().encode('CAPTURE2');
 const PUBLIC_KEY_LENGTH = 32;
@@ -54,15 +54,38 @@ export const encryptCapturePackage = async (
   metadata: CaptureMetadata,
   publicKeyBase64: string
 ): Promise<Uint8Array> => {
+  const publicKey = fromBase64(publicKeyBase64);
+  if (publicKey.length !== nacl.box.publicKeyLength) throw new Error('Invalid recipient public key.');
+
   const imageBytes = new Uint8Array(await imageBlob.arrayBuffer());
+  if (!imageBytes.length || !imageBlob.type.startsWith('image/')) {
+    throw new Error('The capture image is empty or has an unsupported format.');
+  }
+  if (metadata.image.sizeBytes !== imageBytes.length ||
+      metadata.image.width <= 0 || metadata.image.height <= 0 ||
+      !Number.isFinite(metadata.image.width) || !Number.isFinite(metadata.image.height)) {
+    throw new Error('The capture image details changed before packaging. Retake the photo.');
+  }
+  const imageHash = await sha256Hex(imageBytes);
+  if (imageHash !== metadata.image.sha256) {
+    throw new Error('The image no longer matches its capture report. Retake the photo before packaging.');
+  }
+  const expectedRequestId = await createRequestConfirmationId(publicKeyBase64);
+  if (metadata.requestId !== expectedRequestId) {
+    throw new Error('The capture report does not match this request link.');
+  }
+  const checks = metadata.integrityChecks;
+  if (!checks || !checks.browserIdentityMatched || !checks.mobilePlatform ||
+      checks.webdriverDetected || !checks.cameraStreamLive || !checks.cameraFrameAdvanced ||
+      checks.cameraLabelFlagged || !checks.pageVisible || !checks.locationFresh || !checks.locationValid) {
+    throw new Error('The capture checks are incomplete or did not pass. Retake the photo in a supported mobile browser.');
+  }
+
   const metadataBytes = new TextEncoder().encode(JSON.stringify(metadata));
   const plaintext = new Uint8Array(4 + metadataBytes.length + imageBytes.length);
   new DataView(plaintext.buffer).setUint32(0, metadataBytes.length, false);
   plaintext.set(metadataBytes, 4);
   plaintext.set(imageBytes, 4 + metadataBytes.length);
-
-  const publicKey = fromBase64(publicKeyBase64);
-  if (publicKey.length !== nacl.box.publicKeyLength) throw new Error('Invalid recipient public key.');
 
   const ephemeral = nacl.box.keyPair();
   const nonce = nacl.randomBytes(NONCE_LENGTH);

@@ -168,7 +168,7 @@ const Unlock: React.FC = () => {
             </div>
             <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>
               {decrypted.metadataIntegrity === 'verified'
-                ? 'The encrypted package authenticated and the image SHA-256 matches its report. This verifies the file’s internal integrity, not its original camera source: a rooted device, modified browser or injected feed could still bypass capture checks.'
+                ? 'The encrypted package authenticated and the image SHA-256 matches its report. This confirms the file was not changed after encryption; browser checks add context but cannot prove the original camera source.'
                 : decrypted.metadataIntegrity === 'legacy'
                   ? 'This older file contains no embedded capture report. Its encrypted image was decrypted successfully.'
                   : 'The package did not provide a verifiable capture report.'}
@@ -219,6 +219,21 @@ const Unlock: React.FC = () => {
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Torch support: {metadata.camera.torchAvailable ? 'Reported available' : 'Not reported'}</p>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Zoom range: {metadata.camera.zoomRange ? `${metadata.camera.zoomRange.min}–${metadata.camera.zoomRange.max}` : 'Unavailable'}</p>
                 </section>
+
+                {metadata.integrityChecks && (
+                  <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
+                    <strong>Capture checks</strong>
+                    <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem' }}>Supported browser: {metadata.integrityChecks.browserIdentityMatched ? 'Passed' : 'Not verified'}</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Mobile device: {metadata.integrityChecks.mobilePlatform ? 'Passed' : 'Not verified'}</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Live camera and advancing frames: {metadata.integrityChecks.cameraStreamLive && metadata.integrityChecks.cameraFrameAdvanced ? 'Passed' : 'Not verified'}</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Page visible and location fresh: {metadata.integrityChecks.pageVisible && metadata.integrityChecks.locationFresh ? 'Passed' : 'Not verified'}</p>
+                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Known virtual-camera label: {metadata.integrityChecks.cameraLabelFlagged ? 'Flagged' : 'Not flagged'} · WebDriver: {metadata.integrityChecks.webdriverDetected ? 'Detected' : 'Not detected'}</p>
+                    {metadata.integrityChecks.automationSignals.length > 0 && (
+                      <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem' }}>Unusual browser markers: {metadata.integrityChecks.automationSignals.join(', ')}</p>
+                    )}
+                    <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem' }}>These checks are browser-reported signals, not device attestation. An altered device or injected feed may evade them.</p>
+                  </section>
+                )}
 
                 <section className="card" style={{ margin: 0, boxShadow: 'none' }}>
                   <strong>Location</strong>

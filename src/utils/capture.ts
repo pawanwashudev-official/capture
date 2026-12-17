@@ -61,6 +61,21 @@ export interface CaptureMetadata {
     sha256: string;
   };
   limitations: string[];
+  integrityChecks?: CaptureIntegrityChecks;
+}
+
+export interface CaptureIntegrityChecks {
+  browserIdentityMatched: boolean;
+  mobilePlatform: boolean;
+  webdriverDetected: boolean;
+  automationSignals: string[];
+  cameraStreamLive: boolean;
+  cameraFrameAdvanced: boolean;
+  cameraLabelAvailable: boolean;
+  cameraLabelFlagged: boolean;
+  pageVisible: boolean;
+  locationFresh: boolean;
+  locationValid: boolean;
 }
 
 export interface CaptureEligibility {
@@ -88,6 +103,7 @@ function parseMajorVersion(value: string | null): number | null {
  */
 export function assessCaptureEligibility(): CaptureEligibility {
   const ua = navigator.userAgent;
+  const nav = navigator as Navigator & { userAgentData?: UserAgentDataLike };
   const touchCapable = navigator.maxTouchPoints > 0;
   const secure = window.isSecureContext;
   const hasCamera = Boolean(navigator.mediaDevices?.getUserMedia);
@@ -100,6 +116,9 @@ export function assessCaptureEligibility(): CaptureEligibility {
 
   if (!secure) {
     return { allowed: false, platform: 'Unsupported', browser: 'Unknown', reason: 'Capture requires a secure HTTPS connection.' };
+  }
+  if (navigator.webdriver) {
+    return { allowed: false, platform: 'Unsupported', browser: 'Automation detected', reason: 'Automated browser sessions are not supported. Open the link directly on your phone.' };
   }
   if (!hasCamera || !hasLocation || !hasCrypto) {
     return { allowed: false, platform: 'Unsupported', browser: 'Unsupported', reason: 'This browser is missing required camera, location, or cryptography support.' };
@@ -118,11 +137,57 @@ export function assessCaptureEligibility(): CaptureEligibility {
   }
 
   const chrome = /Chrome\/(\d+)/i.exec(ua);
+  const chromeBrand = nav.userAgentData?.brands?.some((item) => /Google Chrome/i.test(item.brand)) ?? false;
+  const hintedAndroid = /Android/i.test(nav.userAgentData?.platform ?? '');
   const unsupportedAndroidBrowser = /(EdgA|OPR|SamsungBrowser|Firefox|YaBrowser|DuckDuckGo|Instagram|FBAN|FBAV|Line\/|Snapchat)/i.test(ua) || /;\s*wv\)/i.test(ua);
-  if (!chrome || unsupportedAndroidBrowser || Number(chrome[1]) < 120) {
-    return { allowed: false, platform: 'Android', browser: 'Unsupported', reason: 'On Android, open this link in an up-to-date version of Google Chrome.' };
+  if (!chrome || unsupportedAndroidBrowser || Number(chrome[1]) < 120 || !chromeBrand || !hintedAndroid) {
+    return { allowed: false, platform: 'Android', browser: 'Unsupported', reason: 'Use Google Chrome 120 or newer on Android. Other Chromium browsers and in-app browsers are not supported.' };
   }
-  return { allowed: true, platform: 'Android', browser: 'Chrome', reason: null };
+  return { allowed: true, platform: 'Android', browser: 'Google Chrome', reason: null };
+}
+
+export async function createRequestConfirmationId(publicKey: string): Promise<string> {
+  return (await sha256Hex(publicKey)).slice(0, 20);
+}
+
+export function isKnownVirtualCameraLabel(label: string): boolean {
+  return /(virtual camera|obs virtual|manycam|droidcam|snap camera|xsplit|iriun|ivcam|fakecam|screen capture camera)/i.test(label);
+}
+
+export function collectCaptureIntegrityChecks(
+  track: MediaStreamTrack,
+  location: LocationMetadata,
+  cameraFrameAdvanced: boolean
+): CaptureIntegrityChecks {
+  const eligibility = assessCaptureEligibility();
+  const injectedWindow = window as unknown as Record<string, unknown>;
+  const injectedDocument = document as unknown as Record<string, unknown>;
+  const automationSignals: string[] = [];
+  if ('__playwright' in injectedWindow || 'playwright' in injectedWindow) automationSignals.push('Playwright marker');
+  if ('__puppeteer' in injectedWindow || 'puppeteer' in injectedWindow) automationSignals.push('Puppeteer marker');
+  if ('Cypress' in injectedWindow) automationSignals.push('Cypress marker');
+  if ('__selenium_unwrapped' in injectedWindow || '$cdc_asdjflasutopfhvcZLmcfl_' in injectedDocument) automationSignals.push('Browser automation marker');
+
+  const locationAgeMs = Date.now() - new Date(location.acquiredAt).getTime();
+  const locationValid = Number.isFinite(location.latitude) &&
+    Number.isFinite(location.longitude) &&
+    location.latitude >= -90 && location.latitude <= 90 &&
+    location.longitude >= -180 && location.longitude <= 180 &&
+    Number.isFinite(location.accuracyMeters) && location.accuracyMeters >= 0;
+
+  return {
+    browserIdentityMatched: eligibility.allowed,
+    mobilePlatform: eligibility.platform === 'Android' || eligibility.platform === 'iOS',
+    webdriverDetected: Boolean(navigator.webdriver),
+    automationSignals,
+    cameraStreamLive: track.readyState === 'live' && track.enabled && !track.muted,
+    cameraFrameAdvanced,
+    cameraLabelAvailable: Boolean(track.label),
+    cameraLabelFlagged: isKnownVirtualCameraLabel(track.label || ''),
+    pageVisible: document.visibilityState === 'visible',
+    locationFresh: Number.isFinite(locationAgeMs) && locationAgeMs >= -5000 && locationAgeMs <= 120000,
+    locationValid,
+  };
 }
 
 export function requestCurrentLocation(): Promise<LocationMetadata> {
@@ -164,7 +229,8 @@ export async function buildCaptureMetadata(
   dimensions: { width: number; height: number },
   track: MediaStreamTrack,
   location: LocationMetadata,
-  publicKey: string
+  publicKey: string,
+  cameraFrameAdvanced = true
 ): Promise<CaptureMetadata> {
   const nav = navigator as Navigator & { userAgentData?: UserAgentDataLike; deviceMemory?: number };
   const uaData = nav.userAgentData;
@@ -240,6 +306,7 @@ export async function buildCaptureMetadata(
       zoomRange: capabilities.zoom ? { min: capabilities.zoom.min, max: capabilities.zoom.max } : null,
     },
     location,
+    integrityChecks: collectCaptureIntegrityChecks(track, location, cameraFrameAdvanced),
     image: {
       mimeType: image.type || 'image/jpeg',
       width: dimensions.width,
