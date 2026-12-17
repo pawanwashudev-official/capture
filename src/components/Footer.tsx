@@ -1,4 +1,4 @@
-import { ArrowUpRight, Facebook, Instagram, Mail } from 'lucide-react';
+import { ArrowUpRight, Mail } from 'lucide-react';
 
 const Footer = () => (
   <footer className="site-footer">
@@ -21,9 +21,21 @@ const Footer = () => (
         <a href="https://neubofy.in" target="_blank" rel="noopener noreferrer">neubofy.in <ArrowUpRight size={13} /></a>
         <a href="mailto:contact@neubofy.in"><Mail size={16} /> contact@neubofy.in</a>
         <div className="footer-social-links" aria-label="Neubofy social channels">
-          <a href="https://instagram.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Instagram" title="Instagram"><Instagram size={18} /></a>
-          <a href="https://facebook.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Facebook" title="Facebook"><Facebook size={18} /></a>
-          <a href="https://twitter.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on X" title="X / Twitter"><span className="x-social-mark">X</span></a>
+          <a href="https://instagram.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Instagram" title="Instagram">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </a>
+          <a href="https://facebook.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Facebook" title="Facebook">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M13.4 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.5 1.6-1.5h1.7V3.1c-.3 0-1.4-.1-2.7-.1-2.7 0-4.5 1.6-4.5 4.6v2H6.7v3.2h2.8V21h3.9Z" />
+            </svg>
+          </a>
+          <a href="https://twitter.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on X" title="X">
+            <span className="x-social-mark">X</span>
+          </a>
         </div>
       </section>
 
