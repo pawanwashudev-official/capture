@@ -56,6 +56,7 @@ const Capture: React.FC = () => {
   const [exposureCompensation, setExposureCompensation] = useState(0);
   const [focusModes, setFocusModes] = useState<string[]>([]);
   const [focusMode, setFocusMode] = useState('continuous');
+  const [mirrorSelfie, setMirrorSelfie] = useState(true);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -308,6 +309,11 @@ const Capture: React.FC = () => {
 
       context.filter = 'none';
       context.globalAlpha = 1;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      if (cameraFacing === 'user' && mirrorSelfie) {
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+      }
       const sourceX = (sourceWidth - drawWidth) / 2;
       const sourceY = (sourceHeight - drawHeight) / 2;
       context.drawImage(video, sourceX, sourceY, drawWidth, drawHeight, 0, 0, canvas.width, canvas.height);
@@ -472,6 +478,7 @@ const Capture: React.FC = () => {
           position: 'fixed', inset: 0, width: '100%', height: '100%',
           objectFit: ratio === 'Sensor' ? 'contain' : 'cover',
           background: '#000', zIndex: 1999,
+          transform: cameraFacing === 'user' && mirrorSelfie ? 'scaleX(-1)' : 'none',
           display: stage === 'camera' ? 'block' : 'none'
         }}
       />
@@ -530,6 +537,15 @@ const Capture: React.FC = () => {
                       <div><span>CAMERA OPTIONS</span><h3 id="camera-settings-title">Adjust your view</h3></div>
                       <button className="camera-settings-close" onClick={() => setShowCameraSettings(false)} aria-label="Close camera settings"><X size={19} /></button>
                     </div>
+                    {cameraFacing === 'user' && (
+                      <div className="camera-setting-group camera-mirror-setting">
+                        <label htmlFor="camera-mirror-selfie"><span>Mirror selfie</span><strong>{mirrorSelfie ? 'On' : 'Off'}</strong></label>
+                        <label className="camera-mirror-toggle" htmlFor="camera-mirror-selfie">
+                          <input id="camera-mirror-selfie" type="checkbox" checked={mirrorSelfie} onChange={(event) => setMirrorSelfie(event.target.checked)} />
+                          <span>Save selfies as they appear in the mirror</span>
+                        </label>
+                      </div>
+                    )}
                     <div className="camera-setting-group">
                       <label>Photo framing</label>
                       <div className="ratio-selector camera-ratio-selector">
