@@ -382,8 +382,6 @@ const Capture: React.FC = () => {
     try {
       const packaged = await encryptCapturePackage(capturedBlob, metadata, publicKey);
       setEncryptedData(packaged);
-      const packageBuffer = new Uint8Array(packaged).buffer as ArrayBuffer;
-      const file = new File([packageBuffer], createCaptureFilename(metadata), { type: 'application/octet-stream' });
       setStage('locked');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Encryption failed.');
