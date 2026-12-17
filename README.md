@@ -1,53 +1,14 @@
-# 🛡️ Capture (No-Filter Capture)
+# Capture by Neubofy
 
-![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
-![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white)
-![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
+Capture is a Neubofy product for creating private photo requests and receiving encrypted photos with an accompanying capture report.
 
-**Capture** (No-Filter Capture) is a 100% serverless, end-to-end encrypted, and database-free web application designed to restore trust in photography for high-stakes verifications (e.g., insurance claims, marriage proposals, remote verifications).
+Create a request link, share it with a recipient, and open the returned `.capture` file with the matching request key. Photos and available metadata are encrypted together; request keys are stored locally in the browser.
 
-It guarantees that a photo is taken **live**, **unedited**, and **unaltered** through a cryptographically secure "Lock & Key" workflow.
+**Current capture support:** Android Chrome and iOS Safari. Native Android and iOS apps are planned.
 
-## 🚀 Live Demo
-[https://nf-capture.vercel.app](https://nf-capture.vercel.app)
+**Important limitation:** Browser camera, device and location APIs cannot prove the physical camera used, verify a scene, or guarantee that metadata is genuine. Capture is not a certified evidence or identity-verification system and should not be used as the sole basis for high-stakes decisions.
 
-## ✨ Core Features
-- **Zero-Trust Architecture:** No database, no backend. Everything happens entirely in your browser memory.
-- **Mandatory Live Camera:** Strictly enforces hardware camera capture; the system rejects file uploads for the source image.
-- **Asymmetric Encryption (Curve25519):** Uses `tweetnacl.js` to ensure the sender cannot view or edit the photo after capture. Only the requester's private key can decrypt it.
-- **Local Private Keys:** Private keys are stored safely and locally in your browser's IndexedDB.
-- **Privacy First:** Your data never leaves your device in an unencrypted state. The output `.capture` file is completely opaque without the key.
+**Privacy:** Photos and reports are encrypted for the requester. Request private keys remain in local browser storage; exported JSON backups contain sensitive private keys and must be protected.
 
-## 🛠️ The Lock & Key Workflow
-1. **Requester (Owner):** Generates a secure capture request link. The Private Key is generated and saved locally.
-2. **Sender:** Clicks the link, captures a photo using the live camera, and the app encrypts it instantly.
-3. **Distribution:** The Sender shares the resulting `.capture` file via any secure channel (WhatsApp/Email).
-4. **Unlock:** The Requester uploads the `.capture` file, and the app unlocks it using the stored local key.
-
-## 💻 Technical Stack
-- **Frontend Framework:** React + TypeScript + Vite
-- **Cryptography:** Tweetnacl.js (Curve25519)
-- **Local Storage:** IDB (IndexedDB for key storage)
-- **UI/UX:** Tailwind CSS, Framer Motion, Lucide React
-
-## 🏗️ Local Development
-```bash
-# Clone the repository
-git clone https://github.com/pawanwashudev-official/Capture.git
-
-# Install dependencies
-npm install
-
-# Run the local development server
-npm run dev
-```
-
-## 👨‍💻 Developer
-Developed with ❤️ by **Pawan Washudev**
-- **Email:** pawanwashudev@neubofy.in
-- **Instagram:** [@pawan_washudev](https://instagram.com/pawan_washudev)
-- **Telegram:** [@pawanwashudev](https://t.me/pawanwashudev)
-
-## 📄 License
-Open Source under the MIT License.
+A Neubofy product · Developed by Pawan Washudev  
+[Neubofy](https://neubofy.in) · [Contact](mailto:contact@neubofy.in)

@@ -1,54 +1,37 @@
-import { Camera, Unlock as UnlockIcon, Home, Settings } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
+import { Home, Unlock, Settings } from 'lucide-react';
 
-const Header: React.FC = () => {
-  const navigate = useNavigate();
+const navigation = [
+  { to: '/', label: 'Home', Icon: Home, end: true },
+  { to: '/unlock', label: 'Unlock', Icon: Unlock, end: false },
+  { to: '/settings', label: 'Settings', Icon: Settings, end: false },
+];
 
-  return (
-    <header className="header">
-      <div className="header-content">
-        <div 
-          style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', minHeight: '48px' }} 
-          onClick={() => navigate('/')}
-          role="button"
-          aria-label="Capture Home"
-        >
-          <Camera size={26} color="var(--primary)" />
-          <h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, letterSpacing: '-0.03em', color: 'var(--text)' }}>Capture</h1>
-        </div>
-        <nav style={{ display: 'flex', gap: '0.4rem' }}>
-           <button 
-             className="btn btn-outline" 
-             style={{ padding: '0.75rem', width: 'auto', border: 'none', background: 'transparent', minWidth: '48px', minHeight: '48px' }} 
-             title="Home" 
-             aria-label="Home"
-             onClick={() => navigate('/')}
-           >
-             <Home size={22} />
-           </button>
-           <button 
-             className="btn btn-outline" 
-             style={{ padding: '0.75rem', width: 'auto', border: 'none', background: 'transparent', minWidth: '48px', minHeight: '48px' }} 
-             title="Unlock Photo" 
-             aria-label="Unlock Photo"
-             onClick={() => navigate('/unlock')}
-           >
-             <UnlockIcon size={22} />
-           </button>
-           <button 
-             className="btn btn-outline" 
-             style={{ padding: '0.75rem', width: 'auto', border: 'none', background: 'transparent', minWidth: '48px', minHeight: '48px' }} 
-             title="Settings" 
-             aria-label="Settings"
-             onClick={() => navigate('/settings')}
-           >
-             <Settings size={22} />
-           </button>
-        </nav>
-      </div>
-    </header>
-  );
-};
+const Header = () => (
+  <header className="site-header">
+    <div className="header-content">
+      <NavLink to="/" className="brand-lockup" aria-label="Capture by Neubofy home">
+        <img src="/favicon.svg" alt="" width="42" height="42" />
+        <span className="brand-wordmark">
+          <strong>CAPTURE</strong>
+          <small>BY NEUBOFY</small>
+        </span>
+      </NavLink>
+      <nav className="primary-nav" aria-label="Main navigation">
+        {navigation.map(({ to, label, Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`}
+          >
+            <Icon size={17} strokeWidth={2} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  </header>
+);
 
 export default Header;
-
