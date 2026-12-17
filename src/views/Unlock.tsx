@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, Image as ImageIcon, AlertCircle, Download, MapPin, ShieldCheck, FileJson, Info } from 'lucide-react';
+import { Upload, Image as ImageIcon, AlertCircle, Download, MapPin, ShieldCheck, FileJson } from 'lucide-react';
 import { decryptImage, type DecryptedCapture } from '../utils/crypto';
 import { createImageFilename } from '../utils/capture';
 import { getAllRequests } from '../utils/db';
@@ -301,7 +301,7 @@ const Unlock: React.FC = () => {
             </div>
           )}
         </section>
-      )})}
+      )}
     </div>
   );
 };
