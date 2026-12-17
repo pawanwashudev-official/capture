@@ -111,7 +111,7 @@ const SettingsView: React.FC = () => {
 
   return (
     <div className="settings-view">
-      <h2>App Settings</h2>
+      <h2>Settings</h2>
       <p style={{ marginBottom: '2rem' }}>Manage your data and security configurations.</p>
 
       {status && (
@@ -138,13 +138,13 @@ const SettingsView: React.FC = () => {
           disabled={!deferredPrompt}
           style={{ marginBottom: '1rem', opacity: deferredPrompt ? 1 : 0.6 }}
         >
-          {deferredPrompt ? 'Install Capture App' : 'App Already Installed / Not Supported'}
+          {deferredPrompt ? 'Install Capture' : 'Install prompt unavailable'}
         </button>
       </section>
 
       <section className="card">
-        <h3>Backup & Restore</h3>
-        <p>Transfer your keys to another device or save a secure backup file.</p>
+        <h3>Backup and restore</h3>
+        <p>Move your request keys to another device or keep a backup file in a secure location.</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <button className="btn btn-outline" onClick={handleExport}>
             <Download size={18} />
@@ -173,7 +173,7 @@ const SettingsView: React.FC = () => {
         <p>Permanently remove all local data from this browser.</p>
         <button className="btn btn-outline" style={{ color: '#ef4444', borderColor: '#fca5a5' }} onClick={handleClearAll}>
           <Trash2 size={18} />
-          Reset All App Data
+          Erase all local data
         </button>
       </section>
     </div>

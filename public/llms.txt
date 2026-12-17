@@ -1,0 +1,29 @@
+# Capture by Neubofy
+
+> Capture is a Neubofy web product for private photo requests and encrypted photo sharing.
+
+## Product
+- Product name: Capture
+- Publisher: Neubofy
+- Product URL: https://capture.neubofy.in/
+- Publisher website: https://neubofy.in/
+- Contact: contact@neubofy.in
+- Developer: Pawan Washudev — https://gravatar.com/pawanwashudevofficial
+
+## What it does
+A requester creates a photo request link. A recipient submits a photo from a supported mobile browser. The photo and available capture metadata are encrypted together in a .capture file for the matching requester key. The requester decrypts the file locally and can inspect its report.
+
+## Supported capture browsers
+- Android: Google Chrome
+- iPhone and iPad: Safari
+
+## Important limitations
+Browser camera APIs cannot attest which physical camera produced a stream or prove that a photo depicts a genuine, live scene. Location and device information may be unavailable, inaccurate or spoofed. Capture is not a certified evidence or identity-verification product.
+
+## Public resources
+- Product homepage: https://capture.neubofy.in/
+- Neubofy: https://neubofy.in/
+- Contact: mailto:contact@neubofy.in
+- Instagram: https://instagram.com/neubofy
+- Facebook: https://facebook.com/neubofy
+- X: https://twitter.com/neubofy

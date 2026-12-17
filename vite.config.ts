@@ -7,24 +7,17 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons.svg'],
+      includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Capture — Experimental Photo Capture',
+        name: 'Capture by Neubofy',
         short_name: 'Capture',
-        description: 'Experimental browser-based photo capture and encrypted file sharing. Android and iOS apps are coming soon.',
-        theme_color: '#4f46e5',
-        icons: [
-          {
-            src: 'favicon.svg',
-            sizes: '192x192',
-            type: 'image/svg+xml'
-          },
-          {
-            src: 'favicon.svg',
-            sizes: '512x512',
-            type: 'image/svg+xml'
-          }
-        ]
+        description: 'Private photo requests and encrypted capture sharing by Neubofy.',
+        theme_color: '#08090B',
+        background_color: '#08090B',
+        display: 'standalone',
+        start_url: '/',
+        scope: '/',
+        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }]
       }
     })
   ],

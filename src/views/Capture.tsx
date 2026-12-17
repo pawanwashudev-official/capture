@@ -341,7 +341,7 @@ const Capture: React.FC = () => {
             <ShieldCheck color="var(--primary)" size={28} />
             <h2 style={{ margin: 0 }}>Before you capture</h2>
           </div>
-          <p>This experimental browser capture asks for camera and precise location access. The image and capture report are encrypted together for the requester.</p>
+          <p>Capture needs camera and precise location access. The photo and available device report are encrypted together for the requester.</p>
 
           <div className="card" style={{ boxShadow: 'none', background: 'var(--bg)', marginBottom: '1rem' }}>
             <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', marginBottom: '0.5rem' }}>
@@ -372,8 +372,8 @@ const Capture: React.FC = () => {
           </div>
 
           <div style={{ background: '#fff7ed', color: '#9a3412', border: '1px solid #fed7aa', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}>
-            <strong style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}><ShieldAlert size={18} /> Experimental browser capture</strong>
-            <p style={{ color: 'inherit', margin: '0.45rem 0 0', fontSize: '0.85rem' }}>A virtual camera, modified browser, operating-system component or injected video feed may still manipulate camera input. Capture cannot guarantee that a built-in physical camera was used or that the scene is genuine.</p>
+            <strong style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}><ShieldAlert size={18} /> Browser capture limitations</strong>
+            <p style={{ color: 'inherit', margin: '0.45rem 0 0', fontSize: '0.85rem' }}>A browser cannot verify the physical camera or prove that a scene is genuine. Do not treat a capture as verified evidence.</p>
           </div>
 
           <button className="btn btn-primary" onClick={handleConsentAndPermissions} disabled={!eligibility.allowed || busy}>
@@ -395,7 +395,7 @@ const Capture: React.FC = () => {
                     <button key={value} className={`ratio-option ${ratio === value ? 'active' : ''}`} onClick={() => setRatio(value)}>{value}</button>
                   ))}
                 </div>
-                <span style={{ color: "#fff", fontSize: 10, fontWeight: 800, letterSpacing: "0.08em" }}>EXPERIMENTAL</span>
+                <span style={{ color: "#fff", fontSize: 10, fontWeight: 800, letterSpacing: "0.08em" }}>CAPTURE</span>
               </div>
               {notice && <div style={{ margin: '0.5rem', padding: '0.6rem', background: '#fffbeb', color: '#92400e', borderRadius: 8, fontSize: 12 }}>{notice}</div>}
               <div className="camera-bottom-bar">
