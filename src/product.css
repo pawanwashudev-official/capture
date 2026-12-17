@@ -197,3 +197,78 @@ a { color: inherit; }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Short recipient consent and privacy notes. */
+.capture-eligibility-card {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 36px);
+}
+.capture-eligibility-card h2 {
+  margin: 9px 0 12px;
+  color: #202428;
+  font-size: clamp(1.45rem, 4vw, 1.8rem);
+  font-weight: 740;
+  line-height: 1.25;
+  letter-spacing: -.04em;
+}
+.capture-eligibility-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 20px;
+  border: 1px solid #F1D4C1;
+  border-radius: 12px;
+  color: #C95D1D;
+  background: #FFF4EC;
+}
+.capture-eligibility-kicker {
+  color: #A65727;
+  font-size: .65rem;
+  font-weight: 820;
+  letter-spacing: .15em;
+}
+.capture-consent-copy {
+  margin: 0;
+  color: #545E66 !important;
+  font-size: .94rem;
+  line-height: 1.8;
+}
+.capture-consent-note {
+  margin: 16px 0 22px;
+  padding: 12px 14px;
+  border: 1px solid #E3E6E3;
+  border-radius: 10px;
+  color: #626C73 !important;
+  background: #F7F8F6;
+  font-size: .82rem;
+  line-height: 1.65;
+}
+.capture-permission-button, .capture-cancel-button { width: 100% !important; }
+.capture-cancel-button { margin-top: 9px; color: #505A62 !important; background: #F7F8F7 !important; border-color: #DDE2DE !important; }
+.capture-unsupported { text-align: left; }
+.capture-unsupported p { margin: 0; color: #5E6870 !important; font-size: .92rem; line-height: 1.75; }
+.capture-privacy-footer {
+  width: min(100%, 560px);
+  margin: 24px auto 0;
+  padding: 17px 2px 0;
+  border-top: 1px solid #E0E4E1;
+  color: #707A81;
+  font-size: .74rem;
+  line-height: 1.65;
+}
+.capture-privacy-footer p { margin: 0 0 5px; color: inherit !important; }
+.capture-privacy-footer a { color: #A65727; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.footer-privacy-note {
+  max-width: 320px;
+  margin: 14px 0 0;
+  color: #8F99A1;
+  font-size: .75rem;
+  line-height: 1.7;
+}
+@media (max-width: 620px) {
+  .capture-eligibility-card { padding: 23px 19px; }
+  .capture-privacy-footer { margin-top: 19px; padding-top: 14px; font-size: .72rem; }
+}

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle, Camera, CheckCircle2, Download, Info,
-  LoaderCircle, MapPin, ShieldAlert, ShieldCheck, Share2, Smartphone, Zap, ZapOff
+  AlertCircle, Camera, Download, LoaderCircle,
+  ShieldCheck, Share2, Zap, ZapOff
 } from 'lucide-react';
 import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, type CaptureEligibility, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
 import { encryptCapturePackage } from '../utils/crypto';
@@ -336,50 +336,32 @@ const Capture: React.FC = () => {
       />
 
       {stage === 'eligibility' && (
-        <section className="card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
-            <ShieldCheck color="var(--primary)" size={28} />
-            <h2 style={{ margin: 0 }}>Before you capture</h2>
-          </div>
-          <p>Capture needs camera and precise location access. The photo and available device report are encrypted together for the requester.</p>
-
-          <div className="card" style={{ boxShadow: 'none', background: 'var(--bg)', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <Smartphone size={19} />
-              <strong>{eligibility.platform} · {eligibility.browser}</strong>
-              <span style={{ marginLeft: 'auto', color: eligibility.allowed ? 'var(--success)' : '#dc2626' }}>
-                {eligibility.allowed ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
-              </span>
+        <section className="card capture-eligibility-card">
+          {!eligibility.allowed ? (
+            <div className="capture-unsupported">
+              <span className="capture-eligibility-icon"><Camera size={23} aria-hidden="true" /></span>
+              <h2>Device or browser not compatible</h2>
+              <p>Open this link on a mobile device using Android Chrome or iPhone Safari.</p>
             </div>
-            <p style={{ margin: 0, fontSize: '0.85rem' }}>
-              {eligibility.allowed ? 'This device and browser meet the current compatibility checks.' : eligibility.reason}
-            </p>
-          </div>
-
-          <div style={{ display: 'grid', gap: '0.85rem', marginBottom: '1.25rem' }}>
-            <div style={{ display: 'flex', gap: '0.7rem' }}>
-              <MapPin color="var(--primary)" size={20} />
-              <div><strong>Location access</strong><p style={{ margin: 0, fontSize: '0.85rem' }}>Device location (which may use GPS, Wi-Fi or network signals), reported accuracy and location time will be included. Location is not proof of physical presence.</p></div>
-            </div>
-            <div style={{ display: 'flex', gap: '0.7rem' }}>
-              <Camera color="var(--primary)" size={20} />
-              <div><strong>Rear camera access</strong><p style={{ margin: 0, fontSize: '0.85rem' }}>Capture requests the rear-facing camera and blocks identifiable virtual-camera labels where detected.</p></div>
-            </div>
-            <div style={{ display: 'flex', gap: '0.7rem' }}>
-              <Info color="var(--primary)" size={20} />
-              <div><strong>Device and browser details</strong><p style={{ margin: 0, fontSize: '0.85rem' }}>Only details exposed by your browser are included. Some device and camera identifiers may be unavailable.</p></div>
-            </div>
-          </div>
-
-          <div style={{ background: '#fff7ed', color: '#9a3412', border: '1px solid #fed7aa', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}>
-            <strong style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}><ShieldAlert size={18} /> Browser capture limitations</strong>
-            <p style={{ color: 'inherit', margin: '0.45rem 0 0', fontSize: '0.85rem' }}>A browser cannot verify the physical camera or prove that a scene is genuine. Do not treat a capture as verified evidence.</p>
-          </div>
-
-          <button className="btn btn-primary" onClick={handleConsentAndPermissions} disabled={!eligibility.allowed || busy}>
-            {busy ? <><LoaderCircle className="spin" size={18} /> Checking permissions…</> : 'Grant location and camera access'}
-          </button>
-          <button className="btn btn-outline" style={{ marginTop: '0.65rem' }} onClick={() => navigate('/')}>Cancel</button>
+          ) : (
+            <>
+              <span className="capture-eligibility-kicker">CAPTURE REQUEST</span>
+              <h2>Take a photo now</h2>
+              <p className="capture-consent-copy">
+                Allow camera and location access. Capture uses your rear camera and adds
+                available device, browser, camera, location and timestamp details.
+                The request owner can view these details with the photo after unlocking it.
+              </p>
+              <p className="capture-consent-note">
+                Details are encrypted with the photo. They help show its capture context,
+                but cannot prove that a scene is genuine.
+              </p>
+              <button className="btn btn-primary capture-permission-button" onClick={handleConsentAndPermissions} disabled={busy}>
+                {busy ? <><LoaderCircle className="spin" size={18} /> Requesting access…</> : 'Allow camera & location'}
+              </button>
+              <button className="btn btn-outline capture-cancel-button" onClick={() => navigate('/')}>Cancel</button>
+            </>
+          )}
         </section>
       )}
 
@@ -443,14 +425,14 @@ const Capture: React.FC = () => {
         <section className="card">
           <ShieldCheck size={36} color="var(--success)" />
           <h2>Encrypted capture ready</h2>
-          <p>The image and its metadata report are encrypted together. The file name is unique to this capture.</p>
+          <p>Your photo and capture details are encrypted. Download the file or share it with the requester.</p>
           <div style={{ background: 'var(--bg)', padding: '1rem', borderRadius: 12, marginBottom: '1rem', overflowWrap: 'anywhere' }}>
             <strong>{createCaptureFilename(metadata)}</strong>
             <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>{(encryptedData.length / 1024).toFixed(1)} KB · Capture ID {metadata.captureId}</p>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button className="btn btn-primary" onClick={handleShare}><Share2 size={18} /> Share</button>
-            <button className="btn btn-outline" onClick={handleDownload}><Download size={18} /> Save file</button>
+            <button className="btn btn-primary" onClick={handleShare}><Share2 size={18} /> Share file</button>
+            <button className="btn btn-outline" onClick={handleDownload}><Download size={18} /> Download file</button>
           </div>
         </section>
       )}
@@ -461,6 +443,16 @@ const Capture: React.FC = () => {
           <p style={{ color: 'inherit', margin: '0.5rem 0 0' }}>{error}</p>
           {stage === 'camera' && <button className="btn btn-outline" style={{ marginTop: '0.75rem' }} onClick={() => { stopCamera(); setStage('eligibility'); }}>Back to checks</button>}
         </div>
+      )}
+
+      {stage !== 'camera' && (
+        <footer className="capture-privacy-footer">
+          <p>
+            <a href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">Open source · Inspect the code</a>.
+            Photo processing and encryption happen on your device; Neubofy does not receive or store your captures.
+          </p>
+          <p>Take a photo, then download or share the encrypted file.</p>
+        </footer>
       )}
 
       <canvas ref={canvasRef} style={{ display: 'none' }} />

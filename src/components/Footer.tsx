@@ -11,8 +11,11 @@ const Footer = () => (
         <p className="footer-product-name">Capture</p>
         <p className="footer-description">Private photo requests, made simple.</p>
         <a className="footer-source-link" href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">
-          GitHub project <ArrowUpRight size={14} aria-hidden="true" />
+          Open-source code <ArrowUpRight size={14} aria-hidden="true" />
         </a>
+        <p className="footer-privacy-note">
+          Photos and capture details are processed and encrypted on your device. Neubofy does not receive or store captures.
+        </p>
       </section>
 
       <section className="footer-contact" aria-labelledby="footer-contact-title">
