@@ -248,8 +248,8 @@ export async function buildCaptureMetadata(
       sha256: await sha256Hex(imageBytes),
     },
     limitations: [
-      'Browser camera APIs do not attest that a physical built-in camera produced the video stream.',
-      'A virtual camera, modified browser, operating-system component, or injected feed may be able to manipulate camera input.',
+      'Available camera checks are designed to make casual spoofing harder, but browser APIs cannot attest to a physical camera.',
+      'A rooted device, modified browser or injected camera feed could potentially bypass these checks.',
       'GPS coordinates and device metadata are supplied by the device/browser and may be inaccurate or spoofed.',
       'Device model and camera labels are included only when the browser exposes them.',
     ],

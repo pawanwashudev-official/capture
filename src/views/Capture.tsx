@@ -353,8 +353,7 @@ const Capture: React.FC = () => {
                 The request owner can view these details with the photo after unlocking it.
               </p>
               <p className="capture-consent-note">
-                Details are encrypted with the photo. They help show its capture context,
-                but cannot prove that a scene is genuine.
+                Capture uses available camera checks to make casual spoofing harder. A rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.
               </p>
               <button className="btn btn-primary capture-permission-button" onClick={handleConsentAndPermissions} disabled={busy}>
                 {busy ? <><LoaderCircle className="spin" size={18} /> Requesting access…</> : 'Allow camera & location'}

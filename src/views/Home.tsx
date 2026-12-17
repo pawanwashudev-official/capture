@@ -66,7 +66,7 @@ const Home: React.FC = () => {
     const controller = new AbortController();
     modelContext.registerTool({
       name: 'create_capture_request',
-      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Tell the user that browser capture details cannot prove image authenticity.',
+      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Tell the user that Capture's available camera checks make casual spoofing harder, but a rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -216,8 +216,7 @@ const Home: React.FC = () => {
             <span className="section-kicker">BEFORE YOU CONTINUE</span>
             <h2 id="capture-disclaimer-title">A note about capture details</h2>
             <p id="capture-disclaimer-copy">
-              Browser APIs cannot prove which physical camera took a photo or verify that a scene is genuine.
-              Device and location details may be unavailable or inaccurate. Do not use Capture as certified evidence.
+              Capture applies available camera and device checks to make casual spoofing harder and records context for review. A rooted device, modified browser or injected camera feed could still bypass these checks, so authenticity cannot be guaranteed. Treat the report as supporting context, not certified proof.
             </p>
             <div className="dialog-actions">
               <button className="btn btn-secondary" type="button" onClick={() => setShowDisclaimer(false)} disabled={isCreating}>Go back</button>
