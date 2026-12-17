@@ -11,4 +11,4 @@ Create a request link, share it with a recipient, and open the returned `.captur
 **Privacy:** Photos and reports are encrypted for the requester. Request private keys remain in local browser storage; exported JSON backups contain sensitive private keys and must be protected.
 
 A Neubofy product · Developed by Pawan Washudev  
-[Neubofy](https://neubofy.in) · [Contact](mailto:contact@neubofy.in)
+[Neubofy](https://neubofy.in) · [Contact](mailto:support@nebofy.in)
