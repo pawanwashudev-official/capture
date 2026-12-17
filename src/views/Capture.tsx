@@ -4,7 +4,7 @@ import {
   AlertCircle, Camera, Download, LoaderCircle,
   ShieldCheck, Share2, SwitchCamera, Zap, ZapOff, Focus, Sun
 } from 'lucide-react';
-import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureMetadata, type CaptureSessionMetadata, type LocationMetadata } from '../utils/capture';
+import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
 import { encryptCapturePackage } from '../utils/crypto';
 
 type AspectRatio = 'Sensor' | '1:1' | '4:3' | '16:9' | '9:16';
