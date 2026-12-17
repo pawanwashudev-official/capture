@@ -10,12 +10,7 @@ import { encryptCapturePackage } from '../utils/crypto';
 type AspectRatio = 'Sensor' | '1:1' | '4:3' | '16:9' | '9:16';
 type Stage = 'eligibility' | 'camera' | 'preview' | 'locked';
 
-const formatDuration = (milliseconds: number): string => {
-  const seconds = Math.max(0, Math.round(milliseconds / 1000));
-  const minutes = Math.floor(seconds / 60);
-  const remaining = seconds % 60;
-  return minutes > 0 ? `${minutes}m ${remaining}s` : `${remaining}s`;
-};
+
 
 const Capture: React.FC = () => {
   const [searchParams] = useSearchParams();
