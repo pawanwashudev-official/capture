@@ -67,14 +67,14 @@ export interface AndroidBrowserDiagnostic {
 export function inspectAndroidChrome(req: ApiRequest, clientHints?: unknown): AndroidBrowserDiagnostic {
   const userAgent = readHeader(req, 'user-agent');
   const uaAndroid = /Android/i.test(userAgent);
-  const uaChrome = /Chrome\\/(\\d+(?:\\.\\d+)*)/i.exec(userAgent)?.[1] ?? null;
+  const uaChrome = new RegExp('Chrome/([0-9]+(?:[.][0-9]+)*)', 'i').exec(userAgent)?.[1] ?? null;
   const uaChromeMajor = uaChrome ? Number(uaChrome.split('.')[0]) : null;
   const brands = parseBrandList(readHeader(req, 'sec-ch-ua'));
   const fullBrands = parseBrandList(readHeader(req, 'sec-ch-ua-full-version-list'));
   const platformHeader = readHeader(req, 'sec-ch-ua-platform').replace(/^"|"$/g, '');
   const mobileHeader = readHeader(req, 'sec-ch-ua-mobile');
   const forbiddenBrand = [...brands, ...fullBrands].find((item) => DISALLOWED_BRANDS.test(item.brand));
-  const forbiddenUserAgent = /Brave|EdgA?|OPR|Opera|SamsungBrowser|Vivaldi|DuckDuckGo|YaBrowser|Firefox|;\\s*wv\\)/i.test(userAgent);
+  const forbiddenUserAgent = /Brave|EdgA?|OPR|Opera|SamsungBrowser|Vivaldi|DuckDuckGo|YaBrowser|Firefox/i.test(userAgent) || userAgent.includes('; wv)');
   const hints = clientHints && typeof clientHints === 'object' ? clientHints as Record<string, unknown> : {};
   const claimedPlatform = typeof hints.platform === 'string' ? hints.platform : '';
   const claimedVersions = Array.isArray(hints.fullVersionList)
