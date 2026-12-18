@@ -16,30 +16,6 @@ const Header = () => {
   useEffect(() => { setMenuOpen(false); }, [location.pathname, location.search]);
 
   useEffect(() => {
-    setIsInstalled(window.matchMedia('(display-mode: standalone)').matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true);
-    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as InstallPromptEvent); setInstallStatus(''); };
-    const onInstalled = () => { setIsInstalled(true); setInstallPrompt(null); setInstallStatus('Capture has been installed on this device.'); };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('appinstalled', onInstalled); };
-  }, []);
-
-  const handleInstall = async () => {
-    if (isInstalled) return;
-    if (!installPrompt) { setInstallStatus('Open the browser menu and choose “Install app” or “Add to Home screen”.'); return; }
-    try {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      setInstallPrompt(null);
-      setInstallStatus(choice.outcome === 'accepted' ? 'Installation accepted. Follow the browser prompt to finish.' : 'Installation was dismissed. You can install later from the browser menu.');
-    } catch {
-      setInstallPrompt(null);
-      setInstallStatus('Chrome could not open the install prompt. Use the browser menu and choose “Install app”.');
-    }
-  };
-
-  useEffect(() => {
     if (!menuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenuOpen(false);
