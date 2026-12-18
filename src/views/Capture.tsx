@@ -4,13 +4,50 @@ import {
   AlertCircle, Camera, Download, LoaderCircle,
   ShieldCheck, SwitchCamera, Zap, ZapOff, Focus, Sun, Settings2, X
 } from 'lucide-react';
-import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
-import { encryptCapturePackage } from '../utils/crypto';
+import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, verifyOfficialAndroidChrome, createRequestConfirmationId, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
+import { encryptCaptureDraft, assembleCapturePackage, verifyServerReceipt, type ServerReceipt } from '../utils/crypto';
 
 type AspectRatio = 'Sensor' | '1:1' | '4:3' | '16:9' | '9:16';
 type Stage = 'eligibility' | 'camera' | 'preview' | 'locked';
-
-
+interface ChallengeData {
+  challengeToken: string;
+  challengeId: string;
+  nonce: string;
+  requestId: string;
+  issuedAt: number;
+  expiresAt: number;
+  probeType: 'exposure' | 'zoom';
+}
+interface PixelEvidence {
+  frameVariance: number;
+  burstPassed: boolean;
+  probeType: 'exposure' | 'zoom';
+  probeResponded: boolean;
+}
+const toBase64Url = (bytes: Uint8Array): string =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+const getGrayFrame = (video: HTMLVideoElement, canvas: HTMLCanvasElement): Uint8Array => {
+  canvas.width = 32;
+  canvas.height = 32;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    throw new Error('The live camera did not provide a readable frame.');
+  }
+  context.drawImage(video, 0, 0, 32, 32);
+  const rgba = context.getImageData(0, 0, 32, 32).data;
+  const gray = new Uint8Array(32 * 32);
+  for (let index = 0; index < gray.length; index++) {
+    gray[index] = Math.round(rgba[index * 4] * 0.299 + rgba[index * 4 + 1] * 0.587 + rgba[index * 4 + 2] * 0.114);
+  }
+  return gray;
+};
+const meanPixelDifference = (a: Uint8Array, b: Uint8Array): number => {
+  if (a.length !== b.length || !a.length) return 0;
+  let difference = 0;
+  for (let index = 0; index < a.length; index++) difference += Math.abs(a[index] - b[index]);
+  return difference / a.length;
+};
+const waitForFrame = (milliseconds: number) => new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
 
 const Capture: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -20,8 +57,9 @@ const Capture: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const challengeRef = useRef<ChallengeData | null>(null);
   const pageOpenedAtRef = useRef(new Date().toISOString());
-  const pageOpenedMonotonicRef = useRef(performance.now());
+  const pageOpenedMonotonicRef = useRef<number | null>(null);
   const cameraReadyAtRef = useRef<number | null>(null);
   const cameraPermissionDurationMsRef = useRef(0);
   const locationPermissionDurationMsRef = useRef(0);
@@ -57,6 +95,7 @@ const Capture: React.FC = () => {
   const [focusModes, setFocusModes] = useState<string[]>([]);
   const [focusMode, setFocusMode] = useState('continuous');
   const [mirrorSelfie, setMirrorSelfie] = useState(true);
+  const [environmentDetails, setEnvironmentDetails] = useState<{ chromeVersion: string | null; platformVersion: string | null; model: string | null }>({ chromeVersion: null, platformVersion: null, model: null });
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -64,9 +103,13 @@ const Capture: React.FC = () => {
     if (videoRef.current) videoRef.current.srcObject = null;
   };
 
-  useEffect(() => () => {
-    stopCamera();
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  useEffect(() => {
+    pageOpenedMonotonicRef.current = performance.now();
+  }, []);
+  useEffect(() => () => stopCamera(), []);
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
   const startCamera = async (
@@ -183,6 +226,89 @@ const Capture: React.FC = () => {
       });
     });
 
+  const fetchChallenge = async (): Promise<ChallengeData> => {
+    if (!publicKey) throw new Error('The photo request link does not contain a public key.');
+    const requestId = await createRequestConfirmationId(publicKey);
+    const response = await fetch('/api/challenge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestId }),
+      cache: 'no-store',
+    });
+    const result = await response.json() as Partial<ChallengeData> & { error?: string };
+    if (!response.ok) throw new Error(result.error || 'The server rejected this browser or phone.');
+    if (!result.challengeToken || !result.challengeId || !result.nonce || !result.expiresAt ||
+        result.requestId !== requestId || (result.probeType !== 'exposure' && result.probeType !== 'zoom')) {
+      throw new Error('The capture server returned an invalid or incomplete security challenge.');
+    }
+    const challenge = result as ChallengeData;
+    challengeRef.current = challenge;
+    return challenge;
+  };
+
+  const verifyPixelBurstAndProbe = async (track: MediaStreamTrack, probeType: 'exposure' | 'zoom'): Promise<PixelEvidence> => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) throw new Error('Camera pixel verification is unavailable.');
+    const frames: Uint8Array[] = [];
+    for (let index = 0; index < 4; index++) {
+      if (document.visibilityState !== 'visible' || track.readyState !== 'live' || !track.enabled || track.muted) {
+        throw new Error('The live camera stopped during the four-frame security check.');
+      }
+      frames.push(getGrayFrame(video, canvas));
+      if (index < 3) await waitForFrame(400);
+    }
+    const frameDeltas = frames.slice(1).map((frame, index) => meanPixelDifference(frames[index], frame));
+    const frameVariance = frameDeltas.reduce((sum, value) => sum + value, 0) / frameDeltas.length;
+    if (!Number.isFinite(frameVariance) || frameVariance < 0.5) {
+      throw new Error('The four-frame camera burst was static or identical. Point the phone at a live scene and retake the photo.');
+    }
+
+    const baseline = getGrayFrame(video, canvas);
+    const settings = track.getSettings() as MediaTrackSettings & { exposureCompensation?: number; zoom?: number };
+    const capabilities = track.getCapabilities() as MediaTrackCapabilities & {
+      exposureCompensation?: { min: number; max: number; step?: number };
+      zoom?: { min: number; max: number };
+    };
+    let change: MediaTrackConstraintSet;
+    let restore: MediaTrackConstraintSet;
+    if (probeType === 'exposure') {
+      const range = capabilities.exposureCompensation;
+      if (!range || range.max <= range.min) throw new Error('This camera cannot perform the server-selected exposure hardware probe. Use another supported Android phone.');
+      const current = settings.exposureCompensation ?? 0;
+      const step = Math.max(range.step ?? 0.5, 0.5);
+      const target = current + step <= range.max ? current + step : current - step;
+      if (target < range.min || target > range.max || target === current) throw new Error('The camera exposure probe has no usable adjustment range.');
+      change = { exposureCompensation: target } as MediaTrackConstraintSet;
+      restore = { exposureCompensation: current } as MediaTrackConstraintSet;
+    } else {
+      const range = capabilities.zoom;
+      if (!range || range.max <= range.min) throw new Error('This camera cannot perform the server-selected zoom hardware probe. Use another supported Android phone.');
+      const current = settings.zoom ?? range.min;
+      const step = Math.max((range.max - range.min) * 0.1, 0.1);
+      const target = current + step <= range.max ? current + step : current - step;
+      if (target < range.min || target > range.max || target === current) throw new Error('The camera zoom probe has no usable adjustment range.');
+      change = { zoom: target } as MediaTrackConstraintSet;
+      restore = { zoom: current } as MediaTrackConstraintSet;
+    }
+
+    let probeResponded: boolean;
+    let restoreFailed = false;
+    try {
+      await track.applyConstraints({ advanced: [change] });
+      await waitForFrame(450);
+      const changedFrame = getGrayFrame(video, canvas);
+      probeResponded = meanPixelDifference(baseline, changedFrame) >= 0.5;
+    } catch {
+      throw new Error('The phone camera did not accept the server-selected pixel probe. Hardware capture checks cannot be completed.');
+    } finally {
+      try { await track.applyConstraints({ advanced: [restore] }); } catch { restoreFailed = true; }
+    }
+    if (restoreFailed) throw new Error('The camera could not restore its settings after the hardware probe. Restart the camera and try again.');
+    if (!probeResponded) throw new Error('The camera pixels did not respond to the server-selected hardware probe. Capture is blocked.');
+    return { frameVariance, burstPassed: true, probeType, probeResponded };
+  };
+
   const handleConsentAndPermissions = async () => {
     if (!publicKey) {
       setError('This photo link is incomplete. Ask the requester to send a new link.');
@@ -196,11 +322,19 @@ const Capture: React.FC = () => {
 
     setBusy(true);
     setError(null);
-    setPermissionProgress('Waiting for camera permission…');
+    setPermissionProgress('Checking official Android Chrome and hardware readiness…');
     setPreciseLocationAccuracy(null);
     permissionAttemptsRef.current += 1;
     let cameraStream: MediaStream | null = null;
     try {
+      const environment = await verifyOfficialAndroidChrome();
+      setEnvironmentDetails({
+        chromeVersion: environment.chromeVersion,
+        platformVersion: environment.platformVersion,
+        model: environment.model,
+      });
+      if (!environment.allowed) throw new Error(environment.reason);
+      setPermissionProgress('Waiting for camera permission…');
       const cameraStarted = performance.now();
       try {
         cameraStream = await requestCameraStream('environment');
@@ -220,6 +354,8 @@ const Capture: React.FC = () => {
         locationPermissionDurationMsRef.current += performance.now() - locationStarted;
       }
       setPreciseLocationAccuracy(currentLocation.accuracyMeters);
+      setPermissionProgress('Requesting a signed security challenge…');
+      await fetchChallenge();
       setPermissionProgress('Starting camera…');
       await startCamera(currentLocation, cameraStream, 'environment');
       cameraStream = null;
@@ -276,6 +412,11 @@ const Capture: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
+      const challenge = challengeRef.current;
+      if (!challenge || challenge.expiresAt <= Date.now()) {
+        throw new Error('The 120-second security challenge expired. Return to the start and prepare capture again.');
+      }
+      const evidence = await verifyPixelBurstAndProbe(track, challenge.probeType);
       const initialVideoTime = video.currentTime;
       await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
       const cameraFrameAdvanced = video.currentTime > initialVideoTime + 0.01 &&
@@ -332,7 +473,7 @@ const Capture: React.FC = () => {
         cameraFrameAdvanced,
         {
           pageOpenedAt: pageOpenedAtRef.current,
-          pageToCaptureMs: Math.round(performance.now() - pageOpenedMonotonicRef.current),
+          pageToCaptureMs: Math.round(performance.now() - (pageOpenedMonotonicRef.current ?? performance.now())),
           cameraReadyToCaptureMs: cameraReadyAtRef.current === null
             ? null
             : Math.round(performance.now() - cameraReadyAtRef.current),
@@ -342,13 +483,15 @@ const Capture: React.FC = () => {
           captureAttempts: captureAttemptsRef.current,
           retakeCount: retakeCountRef.current,
           cameraSwitchCount: cameraSwitchCountRef.current,
-        }
+        },
+        evidence
       );
       const checks = captureMetadata.integrityChecks;
       if (!checks || !checks.browserIdentityMatched || !checks.mobilePlatform ||
           checks.webdriverDetected || !checks.cameraStreamLive || !checks.cameraFrameAdvanced ||
-          checks.cameraLabelFlagged || !checks.pageVisible || !checks.locationFresh || !checks.locationValid) {
-        throw new Error('One or more capture checks did not pass. Reopen the link in supported mobile Chrome or Safari and try again.');
+          checks.cameraLabelFlagged || !checks.pageVisible || !checks.locationFresh || !checks.locationValid ||
+          !checks.pixelBurstPassed || !checks.pixelProbeResponded) {
+        throw new Error('One or more capture checks did not pass. Reopen the link in official Android Google Chrome 130+ and try again.');
       }
 
       setCapturedBlob(blob);
@@ -364,14 +507,21 @@ const Capture: React.FC = () => {
   };
 
   const handleRetake = async () => {
-    if (!location) return;
+    if (!location || busy) return;
     retakeCountRef.current += 1;
     setCapturedBlob(null);
     setMetadata(null);
     setEncryptedData(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
-    await startCamera(location, undefined, cameraFacing);
+    setBusy(true);
+    setError(null);
+    try {
+      await fetchChallenge();
+      await startCamera(location, undefined, cameraFacing);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'A fresh capture challenge could not be obtained.');
+      setBusy(false);
+    }
   };
 
   const handleSwitchCamera = async () => {
@@ -386,7 +536,69 @@ const Capture: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      const packaged = await encryptCapturePackage(capturedBlob, metadata, publicKey);
+      const challenge = challengeRef.current;
+      if (!challenge || challenge.expiresAt <= Date.now()) {
+        throw new Error('The 120-second security challenge expired before signing. Retake the photo to obtain a fresh challenge.');
+      }
+      if (metadata.location.accuracyMeters > 100) throw new Error('Precise GPS accuracy must be 100 metres or better.');
+      const draft = await encryptCaptureDraft(capturedBlob, metadata, publicKey);
+      const challengeBytes = new Uint8Array(await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(draft.ciphertextSha256 + challenge.nonce + challenge.requestId)
+      ));
+      if (!navigator.credentials?.create) throw new Error('This Android Chrome version does not support WebAuthn platform attestation.');
+      const credential = await navigator.credentials.create({
+        publicKey: {
+          challenge: challengeBytes.buffer as ArrayBuffer,
+          rp: { id: 'capture.neubofy.in', name: 'Capture by Neubofy' },
+          user: {
+            id: crypto.getRandomValues(new Uint8Array(32)).buffer as ArrayBuffer,
+            name: 'capture-' + challenge.requestId + '@capture.neubofy.in',
+            displayName: 'Capture device verification',
+          },
+          pubKeyCredParams: [
+            { type: 'public-key', alg: -7 },
+            { type: 'public-key', alg: -257 },
+          ],
+          timeout: Math.max(1, challenge.expiresAt - Date.now()),
+          attestation: 'direct',
+          attestationFormats: ['android-key'],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            residentKey: 'discouraged',
+            userVerification: 'required',
+          },
+        } as PublicKeyCredentialCreationOptions,
+      });
+      if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAttestationResponse)) {
+        throw new Error('Android Chrome did not return a platform Android Key Attestation. This device cannot complete hardware verification.');
+      }
+      const response = credential.response;
+      const receiptResponse = await fetch('/api/sign-receipt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({
+          requestId: challenge.requestId,
+          ciphertextSha256: draft.ciphertextSha256,
+          challengeToken: challenge.challengeToken,
+          attestationObject: toBase64Url(new Uint8Array(response.attestationObject)),
+          clientDataJSON: toBase64Url(new Uint8Array(response.clientDataJSON)),
+          location: {
+            latitude: metadata.location.latitude,
+            longitude: metadata.location.longitude,
+            accuracyMeters: metadata.location.accuracyMeters,
+          },
+        }),
+      });
+      const result = await receiptResponse.json() as { serverReceipt?: ServerReceipt; error?: string };
+      if (!receiptResponse.ok || !result.serverReceipt) {
+        throw new Error(result.error || 'The server did not issue a hardware-verified receipt.');
+      }
+      if (!(await verifyServerReceipt(result.serverReceipt, draft.ciphertextSha256))) {
+        throw new Error('The server receipt signature could not be verified locally. Do not send this file.');
+      }
+      const packaged = assembleCapturePackage(draft, result.serverReceipt);
       setEncryptedData(packaged);
       setStage('locked');
     } catch (err) {
@@ -489,14 +701,27 @@ const Capture: React.FC = () => {
             <div className="capture-unsupported">
               <span className="capture-eligibility-icon"><Camera size={23} aria-hidden="true" /></span>
               <h2>Device or browser not compatible</h2>
-              <p>This request opens on Android Chrome 120+ or iPhone/iPad Safari 16+. Open the link directly in the supported browser on your phone.</p>
+              <p>Capture accepts only an unrooted Android phone with a locked bootloader, verified stock firmware and the latest official Google Chrome 130 or newer. iPhone/iPad, desktop operating systems, emulators and other browsers are not supported.</p>
+              <p className="capture-unsupported-reason"><strong>Detected issue:</strong> {eligibility.reason || 'This browser or device does not meet the required Android security checks.'}</p>
+              <div className="capture-support-requirements">
+              <strong>Required security checks</strong>
+              <ul>
+                <li>Official Google Chrome 130+ with Android Client Hints</li>
+                <li>Android device with a locked bootloader and Verified Boot state</li>
+                <li>Hardware-backed Android Key Attestation (TEE or StrongBox)</li>
+                <li>Native live camera, responsive exposure/zoom probe and precise GPS within 100 metres</li>
+              </ul>
+              <p>Root status cannot be reliably read by a web page. The server verifies Google hardware attestation, including the locked-bootloader and Verified Boot claims; this cannot guarantee that every runtime exploit or compromise is absent.</p>
+            </div>
+            {environmentDetails.chromeVersion && <p>Detected Chrome {environmentDetails.chromeVersion} · Android {environmentDetails.platformVersion || 'version unavailable'} · {environmentDetails.model || 'model unavailable'}</p>}
+            {error && <p className="capture-unsupported-reason" role="alert"><strong>Latest check:</strong> {error}</p>}
             </div>
           ) : (
             <>
               <span className="capture-eligibility-kicker">PHOTO REQUEST</span>
               <h2>Ready to take your photo?</h2>
               <p className="capture-consent-copy">
-                Use your phone camera to take the requested photo. Review it first; then Capture encrypts the photo and report on this device.
+                Use your Android phone camera to take the requested photo. The photo is encrypted locally; a server receipt is issued only after hardware attestation and location checks pass.
               </p>
               <div className="capture-steps" aria-label="Capture steps">
                 <div className="capture-step"><b>01</b><span><strong>Allow camera</strong><small>Open the live camera preview.</small></span></div>
@@ -624,18 +849,21 @@ const Capture: React.FC = () => {
                 metadata.integrityChecks.mobilePlatform,
                 metadata.integrityChecks.cameraStreamLive,
                 metadata.integrityChecks.cameraFrameAdvanced,
+                metadata.integrityChecks.pixelBurstPassed,
+                metadata.integrityChecks.pixelProbeResponded,
                 metadata.integrityChecks.pageVisible,
                 metadata.integrityChecks.locationFresh,
                 metadata.integrityChecks.locationValid,
                 !metadata.integrityChecks.webdriverDetected,
                 !metadata.integrityChecks.cameraLabelFlagged,
-              ].filter(Boolean).length} of 9 checks passed</span>
+              ].filter(Boolean).length} of 11 checks passed</span>
               {metadata.integrityChecks.automationSignals.length > 0 && (
                 <small>Unusual browser markers: {metadata.integrityChecks.automationSignals.join(', ')}</small>
               )}
-              <small>Browser, camera, location and file checks are included in the encrypted report.</small>
+              <small>Browser-reported camera and location checks are encrypted with the photo; the signed server receipt separately binds the ciphertext hash to Android hardware attestation.</small>
             </div>
           )}
+          <p className="capture-pixel-evidence">Pixel burst passed · Mean frame variance {metadata.pixelEvidence.frameVariance.toFixed(2)} · {metadata.pixelEvidence.probeType} probe {metadata.pixelEvidence.probeResponded ? 'responded' : 'did not respond'}</p>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <button className="btn btn-outline" onClick={() => void handleRetake()} disabled={busy}>Retake</button>
             <button className="btn btn-primary" onClick={() => void handleLock()} disabled={busy}>
@@ -658,10 +886,11 @@ const Capture: React.FC = () => {
               <div><span>PHOTO SIZE</span><strong>{(metadata.image.sizeBytes / 1024).toFixed(1)} KB</strong></div>
               <div><span>CAPTURED</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
               <div><span>LOCATION ACCURACY</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
-              <div><span>VERIFICATION</span><strong>{metadata.integrityChecks ? [metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform, metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced, metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh, metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected, !metadata.integrityChecks.cameraLabelFlagged].filter(Boolean).length + ' of 9 checks passed' : 'Capture report included'}</strong></div>
-              <div><span>PACKAGE</span><strong>{(encryptedData.length / 1024).toFixed(1)} KB · .capture</strong></div>
+              <div><span>VERIFICATION</span><strong>{metadata.integrityChecks ? [metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform, metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced, metadata.integrityChecks.pixelBurstPassed, metadata.integrityChecks.pixelProbeResponded, metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh, metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected, !metadata.integrityChecks.cameraLabelFlagged].filter(Boolean).length + ' of 11 checks passed' : 'Capture report included'}</strong></div>
+              <div><span>PIXEL PROBE</span><strong>{metadata.pixelEvidence.probeType} · responded</strong></div>
+              <div><span>PACKAGE</span><strong>{(encryptedData.length / 1024).toFixed(1)} KB · CAPTURE3</strong></div>
             </div>
-            <p className="capture-package-note">The encrypted file contains the photo and its verification report. Detailed device data and exact coordinates are not displayed on this screen.</p>
+            <p className="capture-package-note">The image bytes never leave this device in plaintext. The server receives only a ciphertext hash, attestation and GPS for signing the receipt; the signed receipt and encrypted report are packaged together.</p>
           </div>
           <div className="capture-file-ready">
             <strong>{createCaptureFilename(metadata)}</strong>
@@ -678,7 +907,7 @@ const Capture: React.FC = () => {
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontWeight: 700 }}><AlertCircle size={19} /> Capture unavailable</div>
           <p style={{ color: 'inherit', margin: '0.5rem 0 0' }}>{error}</p>
           {stage === 'eligibility' && preciseLocationAccuracy !== null && preciseLocationAccuracy > 100 && (
-            <p className="capture-precision-help">Approximate location is not accepted. Turn on <strong>Precise location</strong> for Chrome or Safari in your phone settings, then retry. Move outdoors or near a window if GPS accuracy remains low.</p>
+            <p className="capture-precision-help">Approximate location is not accepted. Turn on <strong>Precise location</strong> for Google Chrome in your Android settings, then retry. Move outdoors or near a window if GPS accuracy remains low.</p>
           )}
           {stage === 'eligibility' && (
             <button className="btn btn-outline" style={{ marginTop: '0.75rem' }} onClick={() => void handleConsentAndPermissions()} disabled={busy}>
@@ -693,9 +922,9 @@ const Capture: React.FC = () => {
         <footer className="capture-privacy-footer">
           <p>
             <a href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">Open source · Inspect the code</a>.
-            Photo processing and encryption happen on your device; Neubofy does not receive or store your captures.
+            Photo bytes are encrypted on this device and are never uploaded. The receipt API receives a ciphertext hash, WebAuthn attestation and GPS data, but not the photo or its ciphertext.
           </p>
-          <p>Take a photo, then save the encrypted file and send it to the requester.</p>
+          <p>Only locked, Verified Boot Android phones with official Chrome and hardware-backed attestation can complete capture.</p>
         </footer>
       )}
 

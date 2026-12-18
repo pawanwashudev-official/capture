@@ -34,7 +34,7 @@ export class LocationAccuracyError extends Error {
 }
 
 export interface CaptureMetadata {
-  schemaVersion: 2;
+  schemaVersion: 3;
   captureId: string;
   requestId: string;
   capturedAt: string;
@@ -80,6 +80,7 @@ export interface CaptureMetadata {
     exposureCompensation?: number | null;
   };
   location: LocationMetadata;
+  pixelEvidence: { frameVariance: number; burstPassed: boolean; probeType: 'exposure' | 'zoom'; probeResponded: boolean };
   session?: CaptureSessionMetadata;
   image: {
     mimeType: string;
@@ -104,11 +105,13 @@ export interface CaptureIntegrityChecks {
   pageVisible: boolean;
   locationFresh: boolean;
   locationValid: boolean;
+  pixelBurstPassed: boolean;
+  pixelProbeResponded: boolean;
 }
 
 export interface CaptureEligibility {
   allowed: boolean;
-  platform: 'Android' | 'iOS' | 'Unsupported';
+  platform: 'Android' | 'Unsupported';
   browser: string;
   reason: string | null;
 }
@@ -116,7 +119,7 @@ export interface CaptureEligibility {
 interface UserAgentDataLike {
   brands?: ReadonlyArray<{ brand: string; version: string }>;
   platform?: string;
-  getHighEntropyValues?: (hints: string[]) => Promise<object>;
+  getHighEntropyValues?: (hints: string[]) => Promise<Record<string, unknown>>;
 }
 
 function parseMajorVersion(value: string | null): number | null {
@@ -132,46 +135,52 @@ function parseMajorVersion(value: string | null): number | null {
 export function assessCaptureEligibility(): CaptureEligibility {
   const ua = navigator.userAgent;
   const nav = navigator as Navigator & { userAgentData?: UserAgentDataLike };
-  const touchCapable = navigator.maxTouchPoints > 0;
-  const secure = window.isSecureContext;
-  const hasCamera = Boolean(navigator.mediaDevices?.getUserMedia);
-  const hasLocation = Boolean(navigator.geolocation);
-  const hasCrypto = Boolean(window.crypto?.subtle);
-
-  const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
-    (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-  const isAndroid = /Android/i.test(ua);
-
-  if (!secure) {
-    return { allowed: false, platform: 'Unsupported', browser: 'Unknown', reason: 'Capture requires a secure HTTPS connection.' };
+  const isAndroid = /Android/i.test(ua) || /Android/i.test(nav.userAgentData?.platform ?? '');
+  const brands = nav.userAgentData?.brands ?? [];
+  const chrome = brands.find((item) => item.brand === 'Google Chrome');
+  const forbidden = brands.some((item) => /Brave|Edge|Opera|Samsung|Vivaldi|DuckDuckGo|Firefox/i.test(item.brand));
+  const chromeMajor = parseMajorVersion(chrome?.version ?? null);
+  const browserName = chrome ? 'Google Chrome' : (navigator.vendor || 'Unknown browser');
+  if (!window.isSecureContext) return { allowed: false, platform: 'Unsupported', browser: browserName, reason: 'HTTPS is required for camera, location and WebAuthn security APIs.' };
+  if (!isAndroid) {
+    const os = /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Macintosh|Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'an unrecognized operating system';
+    return { allowed: false, platform: 'Unsupported', browser: browserName, reason: `Detected ${os}. Capture requires an Android phone; iOS, desktop operating systems and tablets are not supported.` };
   }
-  if (navigator.webdriver) {
-    return { allowed: false, platform: 'Unsupported', browser: 'Automation detected', reason: 'Automated browser sessions are not supported. Open the link directly on your phone.' };
+  if (navigator.webdriver) return { allowed: false, platform: 'Android', browser: browserName, reason: 'Browser automation is detected. Open the link directly in the official Chrome app.' };
+  if ('brave' in navigator || forbidden) return { allowed: false, platform: 'Android', browser: browserName, reason: 'A non-standard or privacy-modified Chromium browser was detected. Only official Google Chrome is accepted.' };
+  if (!chrome || chromeMajor === null || chromeMajor < 130) {
+    return { allowed: false, platform: 'Android', browser: browserName, reason: `Detected ${chrome ? `Chrome ${chrome.version}` : 'a browser without the official Google Chrome brand'}. Update Google Chrome to version 130 or newer from Google Play.` };
   }
-  if (!hasCamera || !hasLocation || !hasCrypto) {
-    return { allowed: false, platform: 'Unsupported', browser: 'Unsupported', reason: 'This browser is missing required camera, location, or cryptography support.' };
+  if (!nav.userAgentData?.getHighEntropyValues) return { allowed: false, platform: 'Android', browser: browserName, reason: 'This browser does not expose the required high-entropy Client Hints. Update official Chrome and open the page directly.' };
+  if (navigator.maxTouchPoints < 1 || !window.matchMedia('(pointer: coarse) and (hover: none)').matches) {
+    return { allowed: false, platform: 'Android', browser: browserName, reason: 'A touch-first Android phone is required. Desktop mode, remote desktops and devices without a coarse touch pointer are not accepted.' };
   }
-  if (!touchCapable || (!isIOS && !isAndroid)) {
-    return { allowed: false, platform: 'Unsupported', browser: 'Unsupported', reason: 'Capture links are currently limited to supported Android and iOS mobile devices.' };
+  const cameraMethod = navigator.mediaDevices?.getUserMedia;
+  if (!cameraMethod || !Function.prototype.toString.call(cameraMethod).includes('[native code]')) {
+    return { allowed: false, platform: 'Android', browser: browserName, reason: 'The native camera API is unavailable or appears to be replaced. Disable camera-modifying extensions or apps and reopen official Chrome.' };
   }
-
-  if (isIOS) {
-    const safari = /Safari/i.test(ua) && !/(CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|FBAN|FBAV|Instagram|Twitter|Line\/)/i.test(ua);
-    const version = parseMajorVersion(ua.match(/Version\/(\d+)/)?.[1] ?? null);
-    if (!safari || version === null || version < 16) {
-      return { allowed: false, platform: 'iOS', browser: 'Unsupported', reason: 'On iPhone and iPad, open this link in an up-to-date version of Safari.' };
-    }
-    return { allowed: true, platform: 'iOS', browser: 'Safari', reason: null };
-  }
-
-  const chrome = /Chrome\/(\d+)/i.exec(ua);
-  const chromeBrand = nav.userAgentData?.brands?.some((item) => /Google Chrome/i.test(item.brand)) ?? false;
-  const hintedAndroid = /Android/i.test(nav.userAgentData?.platform ?? '');
-  const unsupportedAndroidBrowser = /(EdgA|OPR|SamsungBrowser|Firefox|YaBrowser|DuckDuckGo|Instagram|FBAN|FBAV|Line\/|Snapchat)/i.test(ua) || /;\s*wv\)/i.test(ua);
-  if (!chrome || unsupportedAndroidBrowser || Number(chrome[1]) < 120 || !chromeBrand || !hintedAndroid) {
-    return { allowed: false, platform: 'Android', browser: 'Unsupported', reason: 'Use Google Chrome 120 or newer on Android. Other Chromium browsers and in-app browsers are not supported.' };
-  }
+  if (!navigator.geolocation || !crypto?.subtle) return { allowed: false, platform: 'Android', browser: browserName, reason: 'This browser is missing precise location or Web Crypto support.' };
   return { allowed: true, platform: 'Android', browser: 'Google Chrome', reason: null };
+}
+
+export async function verifyOfficialAndroidChrome(): Promise<{ allowed: boolean; reason: string; chromeVersion: string | null; platformVersion: string | null; model: string | null }> {
+  const initial = assessCaptureEligibility();
+  if (!initial.allowed) return { allowed: false, reason: initial.reason ?? 'Unsupported Android browser.', chromeVersion: null, platformVersion: null, model: null };
+  const nav = navigator as Navigator & { userAgentData?: UserAgentDataLike };
+  try {
+    const hints = await nav.userAgentData!.getHighEntropyValues!(['model', 'platformVersion', 'fullVersionList']);
+    const fullList = Array.isArray(hints.fullVersionList) ? hints.fullVersionList as Array<{brand?: string; version?: string}> : [];
+    const chrome = fullList.find((item) => item.brand === 'Google Chrome');
+    const chromeMajor = parseMajorVersion(chrome?.version ?? null);
+    const platform = typeof hints.platform === 'string' ? hints.platform : nav.userAgentData?.platform;
+    const platformVersion = typeof hints.platformVersion === 'string' ? hints.platformVersion : '';
+    if (platform !== 'Android') return { allowed: false, reason: `Browser Client Hints report ${platform || 'an unknown operating system'}, not Android. Capture is Android-only.`, chromeVersion: chrome?.version ?? null, platformVersion: platformVersion || null, model: typeof hints.model === 'string' ? hints.model : null };
+    if (!chrome || chromeMajor === null || chromeMajor < 130) return { allowed: false, reason: `Official Google Chrome 130+ could not be confirmed. Reported version: ${chrome?.version ?? 'not provided'}. Update Chrome from Google Play.`, chromeVersion: chrome?.version ?? null, platformVersion: platformVersion || null, model: typeof hints.model === 'string' ? hints.model : null };
+    if (!platformVersion) return { allowed: false, reason: 'Android platform version was not exposed by Chrome. Update Chrome and Google Play system components, then retry.', chromeVersion: chrome.version ?? null, platformVersion: null, model: typeof hints.model === 'string' ? hints.model : null };
+    return { allowed: true, reason: 'Official Android Chrome environment checks passed.', chromeVersion: chrome.version ?? null, platformVersion, model: typeof hints.model === 'string' ? hints.model : null };
+  } catch {
+    return { allowed: false, reason: 'Chrome could not provide full browser and Android version details. Update official Chrome and retry.', chromeVersion: null, platformVersion: null, model: null };
+  }
 }
 
 export async function createRequestConfirmationId(publicKey: string): Promise<string> {
@@ -185,7 +194,9 @@ export function isKnownVirtualCameraLabel(label: string): boolean {
 export function collectCaptureIntegrityChecks(
   track: MediaStreamTrack,
   location: LocationMetadata,
-  cameraFrameAdvanced: boolean
+  cameraFrameAdvanced: boolean,
+  pixelBurstPassed: boolean,
+  pixelProbeResponded: boolean
 ): CaptureIntegrityChecks {
   const eligibility = assessCaptureEligibility();
   const injectedWindow = window as unknown as Record<string, unknown>;
@@ -201,11 +212,11 @@ export function collectCaptureIntegrityChecks(
     Number.isFinite(location.longitude) &&
     location.latitude >= -90 && location.latitude <= 90 &&
     location.longitude >= -180 && location.longitude <= 180 &&
-    Number.isFinite(location.accuracyMeters) && location.accuracyMeters >= 0;
+    Number.isFinite(location.accuracyMeters) && location.accuracyMeters > 0 && location.accuracyMeters <= MAX_LOCATION_ACCURACY_METERS;
 
   return {
     browserIdentityMatched: eligibility.allowed,
-    mobilePlatform: eligibility.platform === 'Android' || eligibility.platform === 'iOS',
+    mobilePlatform: eligibility.platform === 'Android',
     webdriverDetected: Boolean(navigator.webdriver),
     automationSignals,
     cameraStreamLive: track.readyState === 'live' && track.enabled && !track.muted,
@@ -215,6 +226,8 @@ export function collectCaptureIntegrityChecks(
     pageVisible: document.visibilityState === 'visible',
     locationFresh: Number.isFinite(locationAgeMs) && locationAgeMs >= -5000 && locationAgeMs <= 120000,
     locationValid,
+    pixelBurstPassed,
+    pixelProbeResponded,
   };
 }
 
@@ -312,7 +325,8 @@ export async function buildCaptureMetadata(
   location: LocationMetadata,
   publicKey: string,
   cameraFrameAdvanced = true,
-  session?: CaptureSessionMetadata
+  session?: CaptureSessionMetadata,
+  pixelEvidence?: { frameVariance: number; burstPassed: boolean; probeType: 'exposure' | 'zoom'; probeResponded: boolean }
 ): Promise<CaptureMetadata> {
   const nav = navigator as Navigator & { userAgentData?: UserAgentDataLike; deviceMemory?: number };
   const uaData = nav.userAgentData;
@@ -334,18 +348,15 @@ export async function buildCaptureMetadata(
   const publicKeyFingerprint = await sha256Hex(publicKey);
 
   const brands = uaData?.brands ?? [];
-  const fallbackBrowser = /CriOS\/(\d+)/i.exec(navigator.userAgent)
-    ? { name: 'Chrome on iOS', version: /CriOS\/(\d+)/i.exec(navigator.userAgent)?.[1] ?? null }
-    : /Chrome\/(\d+)/i.exec(navigator.userAgent)
-      ? { name: 'Chrome', version: /Chrome\/(\d+)/i.exec(navigator.userAgent)?.[1] ?? null }
-      : /Version\/(\d+(?:\.\d+)?).*Safari/i.exec(navigator.userAgent)
-        ? { name: 'Safari', version: /Version\/(\d+(?:\.\d+)?).*Safari/i.exec(navigator.userAgent)?.[1] ?? null }
-        : { name: 'Browser', version: null };
+  const fallbackChrome = /Chrome\/(\d+)/i.exec(navigator.userAgent);
+  const fallbackBrowser = fallbackChrome
+    ? { name: 'Chrome', version: fallbackChrome[1] }
+    : { name: 'Browser', version: null };
   const browserName = brands.find((item) => !/Not.?A.?Brand/i.test(item.brand))?.brand ?? fallbackBrowser.name;
   const browserVersion = brands.find((item) => item.brand === browserName)?.version ?? fallbackBrowser.version;
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     captureId: crypto.randomUUID(),
     requestId: publicKeyFingerprint.slice(0, 20),
     capturedAt: new Date().toISOString(),
@@ -391,8 +402,9 @@ export async function buildCaptureMetadata(
       exposureCompensation: (settings as MediaTrackSettings & { exposureCompensation?: number }).exposureCompensation ?? null,
     },
     location,
+    pixelEvidence: pixelEvidence ?? { frameVariance: 0, burstPassed: false, probeType: 'zoom', probeResponded: false },
     session,
-    integrityChecks: collectCaptureIntegrityChecks(track, location, cameraFrameAdvanced),
+    integrityChecks: collectCaptureIntegrityChecks(track, location, cameraFrameAdvanced, pixelEvidence?.burstPassed ?? false, pixelEvidence?.probeResponded ?? false),
     image: {
       mimeType: image.type || 'image/jpeg',
       width: dimensions.width,
@@ -401,9 +413,9 @@ export async function buildCaptureMetadata(
       sha256: await sha256Hex(imageBytes),
     },
     limitations: [
-      'Available camera checks are designed to make casual spoofing harder, but browser APIs cannot attest to a physical camera.',
-      'A rooted device, modified browser or injected camera feed could potentially bypass these checks.',
-      'GPS coordinates and device metadata are supplied by the device/browser and may be inaccurate or spoofed.',
+      'Google Android Key Attestation verifies the attested key hardware security level, deviceLocked state and Verified Boot claim at attestation time; it is not a guarantee against every runtime exploit.',
+      'Browser, native camera, pixel variance and camera-control responses are client-side signals. They can be manipulated by a compromised operating system or browser.',
+      'GPS and Vercel IP geolocation are approximate location signals and do not prove the phone was physically at the reported coordinates.',
       'Device model and camera labels are included only when the browser exposes them.',
     ],
   };

@@ -1,11 +1,19 @@
 {
   "framework": "vite",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run lint && npm run build",
   "outputDirectory": "dist",
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Sec-CH-UA-Model"
+        },
+        {
+          "key": "Critical-CH",
+          "value": "Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform, Sec-CH-UA-Mobile"
+        },
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
