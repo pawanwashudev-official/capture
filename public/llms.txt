@@ -1,0 +1,24 @@
+# Capture by Neubofy
+
+Capture is a browser-based tool for creating private photo-request links.
+
+## Product
+- Website: https://capture.neubofy.in/
+- Source code: https://github.com/pawanwashudev-official/capture
+- Publisher: Neubofy — https://neubofy.in/
+
+## How it works
+1. The requester creates a named request in their browser.
+2. Capture creates a public request link and keeps the matching private key in that browser.
+3. A recipient uses the link to submit a photo.
+4. The photo and browser-available capture details are encrypted for the request key.
+5. The requester unlocks the returned file locally.
+
+## Privacy and limitations
+- The shareable link contains the public request key, not the private decryption key.
+- Request keys are stored in the browser that created the request.
+- Browser APIs cannot prove which physical camera captured an image or certify scene authenticity.
+- Capture is not a certified evidence or identity-verification system.
+
+## Contact
+Product support: support@nebofy.in

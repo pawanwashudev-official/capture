@@ -1,0 +1,54 @@
+import { useEffect } from 'react';
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import Home from './views/Home';
+import Requests from './views/Requests';
+import Capture from './views/Capture';
+import Unlock from './views/Unlock';
+import SettingsView from './views/Settings';
+import Header from './components/Header';
+import Footer from './components/Footer';
+import './App.css';
+import './product.css';
+
+const pageMetadata: Record<string, { title: string; description: string }> = {
+  '/': { title: 'New Photo Request — Capture by Neubofy', description: 'Create an encrypted private photo request link.' },
+  '/requests': { title: 'My Requests — Capture by Neubofy', description: 'Manage your saved private photo request links.' },
+  '/capture': { title: 'Submit Photo — Capture by Neubofy', description: 'Submit a photo through official Android Google Chrome.' },
+  '/unlock': { title: 'Unlock Capture File — Capture by Neubofy', description: 'Automatically unlock CAPTURE3 files with their matching local request key.' },
+  '/settings': { title: 'Settings — Capture by Neubofy', description: 'Manage local request keys and secure backups.' },
+};
+function RouteMetadata() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = pageMetadata[pathname] ?? pageMetadata['/'];
+    document.title = page.title;
+    document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', page.description);
+    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', pathname === '/' ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
+    document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', page.title);
+    document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.setAttribute('content', page.description);
+  }, [pathname]);
+  return null;
+}
+function AppShell() {
+  const { pathname } = useLocation();
+  const isReceiverCapturePage = pathname.replace(/\/+$/, '') === '/capture';
+  return (
+    <div className="app-container">
+      <RouteMetadata />
+      {!isReceiverCapturePage && <Header />}
+      <main className="main-content">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/requests" element={<Requests />} />
+          <Route path="/capture" element={<Capture />} />
+          <Route path="/unlock" element={<Unlock />} />
+          <Route path="/settings" element={<SettingsView />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      {!isReceiverCapturePage && <Footer />}
+    </div>
+  );
+}
+function App() { return <Router><AppShell /></Router>; }
+export default App;
