@@ -472,18 +472,3 @@ a { color: inherit; }
 
 .capture-unsupported-reason{margin:12px 0;padding:11px 13px;border:1px solid #E4AFA8;border-radius:9px;color:#8F2F26!important;background:#FFF3F1;font-size:.82rem;line-height:1.6}.capture-unsupported-reason strong{color:#82271F}
 
-/* Detailed device and server diagnostics on request-link pages. */
-.capture-device-check-list{display:grid;gap:9px;margin:12px 0 20px}
-.capture-device-check-item{min-width:0;padding:11px 12px;border:1px solid #E1E5E2;border-radius:10px;background:#FAFBFA}
-.capture-device-check-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.capture-device-check-heading strong{color:#28312C;font-size:.82rem}
-.capture-device-check-heading span{flex:0 0 auto;padding:3px 7px;border-radius:999px;color:#58625D;background:#EDF0ED;font-size:.58rem;font-weight:850;letter-spacing:.08em}
-.capture-device-check-item.is-pass{border-color:#D8E9DC;background:#F7FBF7}
-.capture-device-check-item.is-pass .capture-device-check-heading span{color:#236B43;background:#E5F4E9}
-.capture-device-check-item.is-fail{border-color:#F0D0CC;background:#FFF8F7}
-.capture-device-check-item.is-fail .capture-device-check-heading span{color:#A32E26;background:#FCE9E6}
-.capture-device-check-item.is-warn{border-color:#E7E1D2;background:#FFFCF6}
-.capture-device-check-item.is-warn .capture-device-check-heading span{color:#89601F;background:#F7EFD9}
-.capture-device-check-observed{display:block;margin-top:5px;color:#69736D;font-size:.7rem;overflow-wrap:anywhere}
-.capture-device-check-item p{margin:5px 0;color:#59645D;font-size:.76rem;line-height:1.55}
-.capture-device-check-fix{display:block;color:#80502C;font-size:.73rem;line-height:1.5}

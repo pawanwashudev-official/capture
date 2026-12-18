@@ -769,22 +769,14 @@ const Capture: React.FC = () => {
 
       {stage === 'eligibility' && (
         <section className="card capture-eligibility-card">
-          <div className={`capture-server-device-check is-${serverDeviceCheck.status}`} role="status" aria-live="polite">
-            <span>SERVER-SIDE DEVICE CHECK</span>
-            <strong>{serverDeviceCheck.status === 'checking' ? 'Checking device…' : serverDeviceCheck.status === 'passed' ? 'Android browser check passed' : 'Android browser check failed'}</strong>
-            <small>{serverDeviceCheck.message}</small>
-            <small>Browser Client Hints identify the browser environment; they do not prove hardware integrity. Android Key Attestation, locked bootloader and Verified Boot are checked separately during final signing.</small>
-          </div>
-          {serverDeviceCheck.checks.length > 0 && (
-            <div className="capture-device-check-list" aria-label="Detailed device check results">
-              {serverDeviceCheck.checks.map((check) => (
-                <article key={check.id} className={`capture-device-check-item is-${check.status}`}>
-                  <div className="capture-device-check-heading"><strong>{check.label}</strong><span>{check.status === 'pass' ? 'PASS' : check.status === 'fail' ? 'FAILED' : 'INFO'}</span></div>
-                  <small className="capture-device-check-observed">Observed: {check.observed}</small>
-                  <p>{check.detail}</p>
-                  <small className="capture-device-check-fix">What to do: {check.fix}</small>
-                </article>
-              ))}
+          {serverDeviceCheck.status !== 'passed' && (
+            <div className={`capture-server-device-check is-${serverDeviceCheck.status}`} role="status" aria-live="polite">
+              {serverDeviceCheck.status === 'checking' ? (
+                <small>Checking device…</small>
+              ) : (() => {
+                const failed = serverDeviceCheck.checks.find((check) => check.status === 'fail');
+                return <small><strong>Failed: {failed?.label ?? 'Device check'}.</strong> {failed?.fix ?? serverDeviceCheck.message}</small>;
+              })()}
             </div>
           )}
           {!eligibility.allowed ? (
