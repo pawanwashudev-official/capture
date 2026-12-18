@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { Buffer } from 'node:buffer';
 import * as process from 'node:process';
 import {
@@ -45,22 +46,109 @@ function parseBrandList(value: string): Array<{ brand: string; version: string }
   return parsed;
 }
 const DISALLOWED_BRANDS = /brave|microsoft edge|edge|opera|samsung|vivaldi|duckduckgo|yandex|firefox/i;
-export function assertOfficialAndroidChrome(req: ApiRequest): void {
-  const brands = parseBrandList(readHeader(req, 'sec-ch-ua'));
-  const full = parseBrandList(readHeader(req, 'sec-ch-ua-full-version-list'));
-  const chrome = brands.find((item) => item.brand === 'Google Chrome');
-  const fullChrome = full.find((item) => item.brand === 'Google Chrome');
-  const forbiddenBrand = [...brands, ...full].some((item) => DISALLOWED_BRANDS.test(item.brand));
+export interface DeviceDiagnosticItem {
+  id: string;
+  label: string;
+  status: 'pass' | 'fail' | 'warn';
+  observed: string;
+  detail: string;
+  fix: string;
+}
+export interface AndroidBrowserDiagnostic {
+  compatible: boolean;
+  status: 'compatible' | 'incompatible';
+  platform: string;
+  browser: string;
+  browserVersion: string | null;
+  serverCheckedAt: string;
+  summary: string;
+  checks: DeviceDiagnosticItem[];
+}
+export function inspectAndroidChrome(req: ApiRequest, clientHints?: unknown): AndroidBrowserDiagnostic {
   const userAgent = readHeader(req, 'user-agent');
-  const forbiddenUserAgent = /Brave|EdgA?|OPR|Opera|SamsungBrowser|Vivaldi|DuckDuckGo|YaBrowser|Firefox|;\s*wv\)/i.test(userAgent);
-  const uaChrome = /Chrome\/(\d+)/i.exec(userAgent);
-  if (!chrome || !fullChrome || forbiddenBrand || forbiddenUserAgent ||
-      !/Android/i.test(userAgent) || !uaChrome || Number(uaChrome[1]) < 130 ||
-      Number(chrome.version.split('.')[0]) < 130 ||
-      Number(fullChrome.version.split('.')[0]) < 130 ||
-      readHeader(req, 'sec-ch-ua-mobile') !== '?1' ||
-      readHeader(req, 'sec-ch-ua-platform').replace(/^"|"$/g, '') !== 'Android') {
-    throw new ApiError('Unsupported browser. Use the latest official Google Chrome 130 or newer on Android. Open this link directly in Chrome, not another Chromium browser or an in-app browser.', 403);
+  const uaAndroid = /Android/i.test(userAgent);
+  const uaChrome = /Chrome\\/(\\d+(?:\\.\\d+)*)/i.exec(userAgent)?.[1] ?? null;
+  const uaChromeMajor = uaChrome ? Number(uaChrome.split('.')[0]) : null;
+  const brands = parseBrandList(readHeader(req, 'sec-ch-ua'));
+  const fullBrands = parseBrandList(readHeader(req, 'sec-ch-ua-full-version-list'));
+  const platformHeader = readHeader(req, 'sec-ch-ua-platform').replace(/^"|"$/g, '');
+  const mobileHeader = readHeader(req, 'sec-ch-ua-mobile');
+  const forbiddenBrand = [...brands, ...fullBrands].find((item) => DISALLOWED_BRANDS.test(item.brand));
+  const forbiddenUserAgent = /Brave|EdgA?|OPR|Opera|SamsungBrowser|Vivaldi|DuckDuckGo|YaBrowser|Firefox|;\\s*wv\\)/i.test(userAgent);
+  const hints = clientHints && typeof clientHints === 'object' ? clientHints as Record<string, unknown> : {};
+  const claimedPlatform = typeof hints.platform === 'string' ? hints.platform : '';
+  const claimedVersions = Array.isArray(hints.fullVersionList)
+    ? hints.fullVersionList.filter((item): item is { brand: string; version: string } => Boolean(item) && typeof item === 'object' && typeof (item as Record<string, unknown>).brand === 'string' && typeof (item as Record<string, unknown>).version === 'string')
+    : [];
+  const claimedChrome = claimedVersions.find((item) => item.brand === 'Google Chrome');
+  const headerChrome = brands.find((item) => item.brand === 'Google Chrome');
+  const fullHeaderChrome = fullBrands.find((item) => item.brand === 'Google Chrome');
+  const reportedVersion = uaChrome ?? fullHeaderChrome?.version ?? claimedChrome?.version ?? headerChrome?.version ?? null;
+  const checks: DeviceDiagnosticItem[] = [];
+  const add = (item: DeviceDiagnosticItem) => checks.push(item);
+
+  add({
+    id: 'platform', label: 'Android operating system', status: uaAndroid ? 'pass' : 'fail',
+    observed: uaAndroid ? 'User-Agent reports Android' : 'User-Agent does not report Android',
+    detail: uaAndroid ? 'The request arrived with an Android platform identifier.' : 'The server did not receive an Android platform identifier.',
+    fix: uaAndroid ? 'No action needed.' : 'Open the request link on an Android phone in normal mobile browsing mode. iPhone, iPad and desktop are not supported.',
+  });
+  const supportedChrome = uaChromeMajor !== null && uaChromeMajor >= 130;
+  add({
+    id: 'chrome-version', label: 'Google Chrome version', status: supportedChrome && !forbiddenUserAgent ? 'pass' : 'fail',
+    observed: uaChrome ? `Chrome/${uaChrome}` : 'Chrome version not found in User-Agent',
+    detail: supportedChrome ? 'The browser user-agent reports Chrome 130 or newer.' : 'The server could not confirm a supported Chrome 130+ version from the browser request.',
+    fix: supportedChrome ? 'No action needed.' : 'Install or update Google Chrome from Google Play, then open the original link directly in Chrome.',
+  });
+  add({
+    id: 'browser-brand', label: 'Browser brand', status: forbiddenBrand || forbiddenUserAgent ? 'fail' : headerChrome ? 'pass' : 'warn',
+    observed: forbiddenBrand?.brand ?? (headerChrome ? headerChrome.brand : 'Google Chrome brand hint not sent; Chrome user-agent checked instead'),
+    detail: forbiddenBrand || forbiddenUserAgent ? 'The request identifies a browser that is not accepted for this capture flow.' : headerChrome ? 'The browser sent a Google Chrome Client Hint.' : 'The optional Sec-CH-UA brand header was absent. The server used the Chrome user-agent instead; brand hints are not required to proceed.',
+    fix: forbiddenBrand || forbiddenUserAgent ? 'Copy the request link and open it in the official Google Chrome app, not an in-app browser or another Chromium browser.' : 'No action needed. If this page was opened inside another app, open it directly in Chrome.',
+  });
+  add({
+    id: 'platform-hint', label: 'Platform Client Hint', status: platformHeader && platformHeader !== 'Android' ? 'fail' : platformHeader === 'Android' ? 'pass' : 'warn',
+    observed: platformHeader || (claimedPlatform ? `JavaScript reports ${claimedPlatform}; request header absent` : 'Sec-CH-UA-Platform not sent'),
+    detail: platformHeader && platformHeader !== 'Android' ? 'The HTTP platform hint conflicts with Android.' : platformHeader === 'Android' ? 'The HTTP platform hint reports Android.' : 'This optional header was not sent. The Android user-agent check remains available, so its absence is not a rejection.',
+    fix: platformHeader && platformHeader !== 'Android' ? 'Open the link from Chrome on Android and turn off desktop-site mode.' : 'No action needed. Keep Chrome updated and open the link directly if other checks fail.',
+  });
+  add({
+    id: 'mobile-hint', label: 'Mobile-device Client Hint', status: mobileHeader === '?0' ? 'fail' : mobileHeader === '?1' ? 'pass' : 'warn',
+    observed: mobileHeader || 'Sec-CH-UA-Mobile not sent',
+    detail: mobileHeader === '?0' ? 'The request identifies itself as desktop/tablet mode.' : mobileHeader === '?1' ? 'The request identifies itself as mobile.' : 'The optional mobile hint is absent; the server does not reject solely because this header is missing.',
+    fix: mobileHeader === '?0' ? 'Disable Chrome’s Desktop site option, then reload the request link.' : 'No action needed unless the browser is in desktop mode.',
+  });
+  const fullVersion = reportedVersion ? Number(reportedVersion.split('.')[0]) : null;
+  add({
+    id: 'full-version', label: 'Full Chrome version hint', status: fullVersion === null ? 'warn' : fullVersion >= 130 ? 'pass' : 'fail',
+    observed: reportedVersion ?? 'High-entropy version header not sent',
+    detail: fullVersion === null ? 'The optional full-version header was not present. JavaScript-provided high-entropy hints are diagnostic only; their absence is not a blocker.' : fullVersion >= 130 ? 'The reported full version is supported.' : 'The reported full Chrome version is below 130.',
+    fix: fullVersion !== null && fullVersion < 130 ? 'Update Chrome from Google Play and reopen the request link.' : 'No action needed. Missing optional full-version headers are not a blocker.',
+  });
+  add({
+    id: 'hardware-attestation', label: 'Hardware integrity', status: 'warn',
+    observed: 'Not checked at link-open stage',
+    detail: 'Browser headers cannot prove an unrooted state. Android Key Attestation, its Google certificate chain, locked bootloader and Verified Boot are checked during final signing.',
+    fix: 'Continue through capture. The server will issue a signed receipt only if the cryptographic attestation checks pass.',
+  });
+  const failed = checks.filter((item) => item.status === 'fail');
+  const compatible = failed.length === 0;
+  return {
+    compatible, status: compatible ? 'compatible' : 'incompatible',
+    platform: uaAndroid ? 'Android' : 'Not identified as Android',
+    browser: forbiddenBrand?.brand ?? (forbiddenUserAgent ? 'Non-Chrome browser' : headerChrome?.brand ?? 'Chrome user-agent'),
+    browserVersion: reportedVersion,
+    serverCheckedAt: new Date().toISOString(),
+    summary: compatible ? 'The server accepted this Android/Chrome compatibility check. Optional Client Hints may be missing; hardware attestation is still pending.' : `${failed.length} device check(s) need attention: ${failed.map((item) => item.label).join(', ')}.`,
+    checks,
+  };
+}
+export function assertOfficialAndroidChrome(req: ApiRequest): void {
+  const report = inspectAndroidChrome(req);
+  const failed = report.checks.filter((item) => item.status === 'fail');
+  if (failed.length) {
+    const reason = failed.map((item) => `${item.label}: ${item.detail} ${item.fix}`).join(' ');
+    throw new ApiError(reason, 403);
   }
 }
 function challengeSecret(): Buffer {

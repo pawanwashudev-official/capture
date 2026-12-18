@@ -1,5 +1,5 @@
-import type { ApiRequest, ApiResponse } from '../lib/capture-security';
-import { ApiError, assertOfficialAndroidChrome, createChallenge, noStore, readJsonBody, respondError } from '../lib/capture-security';
+import type { ApiRequest, ApiResponse } from '../lib/capture-security.js';
+import { ApiError, assertOfficialAndroidChrome, createChallenge, noStore, readJsonBody, respondError } from '../lib/capture-security.js';
 
 export default function handler(req: ApiRequest, res: ApiResponse): void {
   noStore(res);

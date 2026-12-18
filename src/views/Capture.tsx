@@ -49,33 +49,61 @@ const meanPixelDifference = (a: Uint8Array, b: Uint8Array): number => {
 };
 const waitForFrame = (milliseconds: number) => new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
 
-interface ApiErrorBody { error?: string }
-
+interface ApiErrorBody { error?: unknown }
+interface DeviceDiagnosticItem {
+  id: string; label: string; status: 'pass' | 'fail' | 'warn'; observed: string; detail: string; fix: string;
+}
+interface ServerDeviceCheck {
+  compatible: boolean; status: 'compatible' | 'incompatible'; platform: string; browser: string;
+  browserVersion: string | null; serverCheckedAt: string; summary: string; checks: DeviceDiagnosticItem[];
+}
+function readableApiError(value: unknown): string {
+  if (typeof value === 'string' && value.trim()) return value;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of ['message', 'error', 'detail', 'reason', 'description']) {
+      const nested = record[key];
+      if (typeof nested === 'string' && nested.trim()) return nested;
+    }
+    try { return JSON.stringify(value); } catch { return 'The server returned an unreadable error object.'; }
+  }
+  return value == null ? '' : String(value);
+}
 async function readApiResponse<T extends ApiErrorBody>(response: Response): Promise<T> {
   const raw = await response.text();
   let parsed: T;
   try { parsed = (raw ? JSON.parse(raw) : {}) as T; }
   catch {
-    const detail = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
-    throw new Error(`Capture server returned a non-JSON response (HTTP ${response.status})${detail ? `: ${detail}` : ''}. Check the Vercel function logs.`);
+    const detail = raw.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+    throw new Error(`Capture server returned a non-JSON response (HTTP ${response.status})${detail ? `: ${detail}` : ''}. The API function may be unavailable; share this HTTP status with the site owner.`);
   }
-  if (!response.ok) throw new Error(parsed.error || `Capture server request failed (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error(readableApiError(parsed.error) || `Capture server request failed (HTTP ${response.status}).`);
   return parsed;
 }
-interface ServerDeviceCheck {
-  status: 'compatible'; platform: 'Android'; browser: 'Google Chrome'; browserVersion: string;
-  serverCheckedAt: string; verificationStage: 'client-hints'; hardwareAttestation: 'pending';
+interface UserAgentDataForCheck {
+  brands?: ReadonlyArray<{ brand: string; version: string }>;
+  platform?: string;
+  getHighEntropyValues?: (hints: string[]) => Promise<Record<string, unknown>>;
 }
 async function checkServerAndroidEnvironment(): Promise<ServerDeviceCheck> {
+  const nav = navigator as Navigator & { userAgentData?: UserAgentDataForCheck };
+  let fullVersionList: unknown[] = [];
+  try {
+    if (nav.userAgentData?.getHighEntropyValues) {
+      const hints = await nav.userAgentData.getHighEntropyValues(['fullVersionList']);
+      if (Array.isArray(hints.fullVersionList)) fullVersionList = hints.fullVersionList;
+    }
+  } catch { /* Optional high-entropy hints are diagnostic only. */ }
   const response = await fetch('/api/device-check', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: '{}', cache: 'no-store',
+    body: JSON.stringify({ clientHints: {
+      platform: nav.userAgentData?.platform ?? null,
+      brands: nav.userAgentData?.brands ?? [],
+      fullVersionList,
+    } }),
+    cache: 'no-store',
   });
-  const result = await readApiResponse<ServerDeviceCheck & ApiErrorBody>(response);
-  if (result.status !== 'compatible' || result.platform !== 'Android' || result.browser !== 'Google Chrome') {
-    throw new Error('The server could not confirm official Android Google Chrome. Open this link directly in Chrome on an Android phone.');
-  }
-  return result;
+  return readApiResponse<ServerDeviceCheck & ApiErrorBody>(response);
 }
 
 const Capture: React.FC = () => {
@@ -125,7 +153,7 @@ const Capture: React.FC = () => {
   const [focusMode, setFocusMode] = useState('continuous');
   const [mirrorSelfie, setMirrorSelfie] = useState(true);
   const [environmentDetails, setEnvironmentDetails] = useState<{ chromeVersion: string | null; platformVersion: string | null; model: string | null }>({ chromeVersion: null, platformVersion: null, model: null });
-  const [serverDeviceCheck, setServerDeviceCheck] = useState<{ status: 'checking' | 'passed' | 'failed'; message: string }>({ status: 'checking', message: 'Checking Android and Chrome with the server…' });
+  const [serverDeviceCheck, setServerDeviceCheck] = useState<{ status: 'checking' | 'passed' | 'failed'; message: string; checks: DeviceDiagnosticItem[] }>({ status: 'checking', message: 'Checking Android and Chrome with the server…', checks: [] });
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -138,14 +166,14 @@ const Capture: React.FC = () => {
   }, []);
   useEffect(() => {
     let cancelled = false;
-    if (!publicKey) { setServerDeviceCheck({ status: 'failed', message: 'This request link is missing its public key.' }); return; }
-    setServerDeviceCheck({ status: 'checking', message: 'Checking Android and Chrome with the server…' });
+    if (!publicKey) { setServerDeviceCheck({ status: 'failed', message: 'This request link is missing its public key.', checks: [] }); return; }
+    setServerDeviceCheck({ status: 'checking', message: 'Checking Android and Chrome with the server…', checks: [] });
     void checkServerAndroidEnvironment().then((result) => {
       if (cancelled) return;
-      setServerDeviceCheck({ status: 'passed', message: `Server accepted Android · Google Chrome ${result.browserVersion}. Hardware attestation remains pending until capture is signed.` });
+      setServerDeviceCheck({ status: result.compatible ? 'passed' : 'failed', message: result.summary, checks: result.checks });
     }).catch((checkError: unknown) => {
       if (cancelled) return;
-      setServerDeviceCheck({ status: 'failed', message: checkError instanceof Error ? checkError.message : 'The server-side Android check failed.' });
+      setServerDeviceCheck({ status: 'failed', message: checkError instanceof Error ? checkError.message : readableApiError(checkError) || 'The server-side Android check failed.', checks: [] });
     });
     return () => { cancelled = true; };
   }, [publicKey]);
@@ -377,14 +405,9 @@ const Capture: React.FC = () => {
       });
       if (!environment.allowed) throw new Error(environment.reason);
       setPermissionProgress('Verifying Android with the server before requesting permissions…');
-      let serverResult: ServerDeviceCheck;
-      try { serverResult = await checkServerAndroidEnvironment(); }
-      catch (checkError) {
-        const message = checkError instanceof Error ? checkError.message : 'The server-side Android check failed.';
-        setServerDeviceCheck({ status: 'failed', message });
-        throw checkError;
-      }
-      setServerDeviceCheck({ status: 'passed', message: `Server accepted Android · Google Chrome ${serverResult.browserVersion}. Hardware attestation remains pending until capture is signed.` });
+      const serverResult = await checkServerAndroidEnvironment();
+      setServerDeviceCheck({ status: serverResult.compatible ? 'passed' : 'failed', message: serverResult.summary, checks: serverResult.checks });
+      if (!serverResult.compatible) throw new Error(serverResult.summary);
       setPermissionProgress('Waiting for camera permission…');
       const cameraStarted = performance.now();
       try {
@@ -750,8 +773,20 @@ const Capture: React.FC = () => {
             <span>SERVER-SIDE DEVICE CHECK</span>
             <strong>{serverDeviceCheck.status === 'checking' ? 'Checking device…' : serverDeviceCheck.status === 'passed' ? 'Android browser check passed' : 'Android browser check failed'}</strong>
             <small>{serverDeviceCheck.message}</small>
-            <small>Browser Client Hints are not hardware proof. Google Android Key Attestation, locked bootloader and Verified Boot are verified separately after capture.</small>
+            <small>Browser Client Hints identify the browser environment; they do not prove hardware integrity. Android Key Attestation, locked bootloader and Verified Boot are checked separately during final signing.</small>
           </div>
+          {serverDeviceCheck.checks.length > 0 && (
+            <div className="capture-device-check-list" aria-label="Detailed device check results">
+              {serverDeviceCheck.checks.map((check) => (
+                <article key={check.id} className={`capture-device-check-item is-${check.status}`}>
+                  <div className="capture-device-check-heading"><strong>{check.label}</strong><span>{check.status === 'pass' ? 'PASS' : check.status === 'fail' ? 'FAILED' : 'INFO'}</span></div>
+                  <small className="capture-device-check-observed">Observed: {check.observed}</small>
+                  <p>{check.detail}</p>
+                  <small className="capture-device-check-fix">What to do: {check.fix}</small>
+                </article>
+              ))}
+            </div>
+          )}
           {!eligibility.allowed ? (
             <div className="capture-unsupported">
               <span className="capture-eligibility-icon"><Camera size={23} aria-hidden="true" /></span>
