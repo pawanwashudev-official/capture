@@ -59,7 +59,7 @@ const Capture: React.FC = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const challengeRef = useRef<ChallengeData | null>(null);
   const pageOpenedAtRef = useRef(new Date().toISOString());
-  const pageOpenedMonotonicRef = useRef(performance.now());
+  const pageOpenedMonotonicRef = useRef<number | null>(null);
   const cameraReadyAtRef = useRef<number | null>(null);
   const cameraPermissionDurationMsRef = useRef(0);
   const locationPermissionDurationMsRef = useRef(0);
@@ -103,6 +103,9 @@ const Capture: React.FC = () => {
     if (videoRef.current) videoRef.current.srcObject = null;
   };
 
+  useEffect(() => {
+    pageOpenedMonotonicRef.current = performance.now();
+  }, []);
   useEffect(() => () => stopCamera(), []);
   useEffect(() => {
     if (!previewUrl) return;
@@ -289,7 +292,7 @@ const Capture: React.FC = () => {
       restore = { zoom: current } as MediaTrackConstraintSet;
     }
 
-    let probeResponded = false;
+    let probeResponded: boolean;
     let restoreFailed = false;
     try {
       await track.applyConstraints({ advanced: [change] });
@@ -470,7 +473,7 @@ const Capture: React.FC = () => {
         cameraFrameAdvanced,
         {
           pageOpenedAt: pageOpenedAtRef.current,
-          pageToCaptureMs: Math.round(performance.now() - pageOpenedMonotonicRef.current),
+          pageToCaptureMs: Math.round(performance.now() - (pageOpenedMonotonicRef.current ?? performance.now())),
           cameraReadyToCaptureMs: cameraReadyAtRef.current === null
             ? null
             : Math.round(performance.now() - cameraReadyAtRef.current),
