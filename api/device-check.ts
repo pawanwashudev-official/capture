@@ -7,7 +7,7 @@ export default function handler(req: ApiRequest, res: ApiResponse): void {
   try {
     assertOfficialAndroidChrome(req);
     const userAgent = readHeader(req, 'user-agent');
-    const browserVersion = /Chrome\\/([0-9]+(?:\\.[0-9]+)*)/i.exec(userAgent)?.[1] ?? '130+';
+    const browserVersion = /Chrome\/([0-9]+(?:\.[0-9]+)*)/i.exec(userAgent)?.[1] ?? '130+';
     res.status(200).json({ status: 'compatible', platform: 'Android', browser: 'Google Chrome', browserVersion, serverCheckedAt: new Date().toISOString(), verificationStage: 'client-hints', hardwareAttestation: 'pending' });
   } catch (error) { respondError(res, error); }
 }

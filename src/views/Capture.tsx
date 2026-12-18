@@ -56,7 +56,7 @@ async function readApiResponse<T extends ApiErrorBody>(response: Response): Prom
   let parsed: T;
   try { parsed = (raw ? JSON.parse(raw) : {}) as T; }
   catch {
-    const detail = raw.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+    const detail = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
     throw new Error(`Capture server returned a non-JSON response (HTTP ${response.status})${detail ? `: ${detail}` : ''}. Check the Vercel function logs.`);
   }
   if (!response.ok) throw new Error(parsed.error || `Capture server request failed (HTTP ${response.status}).`);
