@@ -539,17 +539,6 @@ a { color: inherit; }
 .unlock-detail-verification>div strong{color:#293A30;font-size:.86rem}
 .unlock-detail-verification p{margin:0;color:#616D65;font-size:.77rem;line-height:1.55}
 .unlock-detail-verification b{color:#29342D}
-.unlock-technical-section{margin-top:22px}
-.unlock-technical-heading{margin-bottom:10px}
-.unlock-technical-heading h2{margin:0;color:#20282D;font-size:1.2rem;letter-spacing:-.025em}
-.unlock-technical-heading p{margin:4px 0 0;color:#727C75;font-size:.78rem}
-.unlock-data-section{margin-top:9px;overflow:hidden;border:1px solid #DDE3DE;border-radius:11px;background:#fff}
-.unlock-data-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;color:#303B34;font-size:.83rem;font-weight:780;cursor:pointer;list-style:none}
-.unlock-data-section>summary::-webkit-details-marker{display:none}
-.unlock-data-section>summary:after{content:'−';color:#A65727;font-size:1.1rem}
-.unlock-data-section:not([open])>summary:after{content:'+'}
-.unlock-data-section>summary span{margin-left:auto;color:#7B857D;font-size:.69rem;font-weight:500;text-align:right}
-.unlock-data-section pre{max-height:560px;overflow:auto;margin:0;padding:14px;border-top:1px solid #E9EDE9;color:#3C4840;background:#FAFBFA;font: .72rem/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .unlock-experimental-note{margin:14px 0 0;padding:13px 14px;border:1px solid #E8E2D8;border-radius:10px;color:#6C6255!important;background:#FAF8F4;font-size:.76rem!important;line-height:1.65}
 .unlock-experimental-note strong{color:#554638}
 .unlock-detail-unavailable{display:grid;justify-items:start;gap:10px;max-width:620px;margin:50px auto;padding:22px;border:1px solid #E0E5E1;border-radius:14px;background:#fff}
@@ -565,9 +554,6 @@ a { color: inherit; }
  .unlock-detail-media img{max-height:62dvh}
  .unlock-detail-actions{display:grid;grid-template-columns:1fr}
  .unlock-detail-actions .btn{width:100%}
- .unlock-data-section>summary{align-items:flex-start;flex-wrap:wrap}
- .unlock-data-section>summary span{width:100%;margin-left:0;text-align:left}
- .unlock-data-section pre{max-height:420px;padding:11px;font-size:.66rem}
 }
 
 

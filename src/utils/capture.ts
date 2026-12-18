@@ -188,7 +188,7 @@ export async function createRequestConfirmationId(publicKey: string): Promise<st
 }
 
 export function isKnownVirtualCameraLabel(label: string): boolean {
-  return /(virtual camera|obs virtual|manycam|droidcam|snap camera|xsplit|iriun|ivcam|fakecam|screen capture camera)/i.test(label);
+  return /(virtual camera|obs virtual|manycam|droidcam|snap camera|xsplit|iriun|ivcam|fakecam|screen capture camera|usb camera|uvc|hdmi|capture card|external camera|cam link)/i.test(label);
 }
 
 export function collectCaptureIntegrityChecks(

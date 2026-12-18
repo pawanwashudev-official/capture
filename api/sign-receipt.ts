@@ -18,7 +18,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const challenge = verifyChallengeToken(String(body.challengeToken ?? ''), requestId);
     const location = body.location;
     if (!location || typeof location !== 'object' || Array.isArray(location)) throw new ApiError('Precise GPS location is missing.');
-    const ipGeoDistanceKm = getIpGeoDistance(req, location as Record<string, unknown>);
+    const ipGeoDetails = getIpGeoDistance(req, location as Record<string, unknown>);
     const expectedChallenge = expectedWebAuthnChallenge(ciphertextSha256, challenge.nonce, requestId);
     await verifyAndroidKeyAttestation(String(body.attestationObject ?? ''), String(body.clientDataJSON ?? ''), expectedChallenge);
 
@@ -31,7 +31,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       hardwareAttested: true,
       deviceLocked: true,
       verifiedBoot: 'Verified',
-      ipGeoDistanceKm,
+      ...ipGeoDetails,
       browserHeadersMatched: true,
     };
     res.status(200).json({ serverReceipt: signServerReceipt(payload) });

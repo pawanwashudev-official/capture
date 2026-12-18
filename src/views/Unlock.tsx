@@ -366,7 +366,11 @@ const Unlock: React.FC = () => {
                 { label: 'Request ID', value: decrypted.serverReceipt.payload.requestId, mono: true },
                 { label: 'Ciphertext SHA-256', value: decrypted.serverReceipt.payload.ciphertextSha256, mono: true },
                 { label: 'Server captured at', value: formatDetailDate(decrypted.serverReceipt.payload.serverCapturedAt) },
-                { label: 'IP geolocation distance', value: `${decrypted.serverReceipt.payload.ipGeoDistanceKm} km` },
+                { label: 'Client IP', value: decrypted.serverReceipt.payload.clientIp },
+                { label: 'IP city', value: decrypted.serverReceipt.payload.ipCity },
+                { label: 'IP region', value: decrypted.serverReceipt.payload.ipRegion },
+                { label: 'IP country', value: decrypted.serverReceipt.payload.ipCountry },
+                { label: 'IP geolocation distance', value: decrypted.serverReceipt.payload.ipGeoDistanceKm === null || decrypted.serverReceipt.payload.ipGeoDistanceKm === undefined ? null : `${decrypted.serverReceipt.payload.ipGeoDistanceKm} km` },
                 { label: 'Browser headers matched', value: decrypted.serverReceipt.payload.browserHeadersMatched },
                 { label: 'Receipt signature', value: decrypted.serverReceipt.signature, mono: true },
               ]} />

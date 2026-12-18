@@ -21,4 +21,4 @@ Capture is a browser-based tool for creating private photo-request links.
 - Capture is not a certified evidence or identity-verification system.
 
 ## Contact
-Product support: support@nebofy.in
+Product support: support@neubofy.in

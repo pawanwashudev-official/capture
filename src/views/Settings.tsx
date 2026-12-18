@@ -88,9 +88,35 @@ const SettingsView: React.FC = () => {
           createdAt: request.createdAt as number,
         };
       });
-      for (const req of validated) await saveRequest(req);
+      const existingRequests = await getAllRequests();
+      const existingById = new Map(existingRequests.map((request) => [request.id, request] as const));
+      const conflictingNames = new Set<string>();
+      let restoredCount = 0;
+      let alreadyPresentCount = 0;
+
+      for (const req of validated) {
+        const existing = existingById.get(req.id);
+        if (existing) {
+          if (existing.publicKey !== req.publicKey || existing.secretKey !== req.secretKey) {
+            conflictingNames.add(req.id);
+          } else {
+            alreadyPresentCount += 1;
+          }
+          continue;
+        }
+        await saveRequest(req);
+        existingById.set(req.id, req);
+        restoredCount += 1;
+      }
+
       await loadRequests();
-      showStatus('success', 'All request keys passed validation and the backup was restored.');
+      const alreadyPresentMessage = alreadyPresentCount
+        ? ` ${alreadyPresentCount} matching key(s) were already saved and left unchanged.`
+        : '';
+      const conflictMessage = conflictingNames.size
+        ? ` Skipped ${conflictingNames.size} conflicting request(s) to protect existing keys: ${Array.from(conflictingNames).join(', ')}.`
+        : '';
+      showStatus('success', `Restored ${restoredCount} key(s).${alreadyPresentMessage}${conflictMessage}`);
       e.target.value = ''; 
     } catch (err) {
       console.error(err);
@@ -134,6 +160,9 @@ const SettingsView: React.FC = () => {
 <section className="card">
         <h3>Backup and restore</h3>
         <p>Move your request keys to another device or keep a backup file in a secure location.</p>
+        <p style={{ margin: '0 0 1rem', color: '#9A572E', fontSize: '0.8rem', lineHeight: 1.55 }}>
+          Warning: The exported .json file contains unencrypted private keys. Keep it private and store it securely.
+        </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <button className="btn btn-outline" onClick={handleExport}>
             <Download size={18} />

@@ -16,7 +16,11 @@ export interface ServerReceiptPayload {
   hardwareAttested: true;
   deviceLocked: true;
   verifiedBoot: 'Verified';
-  ipGeoDistanceKm: number;
+  clientIp: string | null;
+  ipCity: string | null;
+  ipRegion: string | null;
+  ipCountry: string | null;
+  ipGeoDistanceKm: number | null;
   browserHeadersMatched: true;
 }
 export interface ServerReceipt {
@@ -191,6 +195,9 @@ export async function decryptImage(packagedData: Uint8Array, secretKeyBase64: st
   if (!metadata || metadata.schemaVersion !== 3 || !metadata.image?.sha256 ||
       !metadata.capturedAt || !metadata.location) {
     throw new Error('CAPTURE3 metadata is incomplete or does not match the server receipt.');
+  }
+  if (metadata.requestId !== receipt.payload.requestId) {
+    throw new Error('The encrypted capture metadata request ID does not match the signed server receipt.');
   }
   const actualImageHash = await sha256Hex(imageBytes);
   if (actualImageHash !== metadata.image.sha256 || imageBytes.length !== metadata.image.sizeBytes) {

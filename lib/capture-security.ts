@@ -70,7 +70,8 @@ export function inspectAndroidChrome(req: ApiRequest, clientHints?: unknown): An
   const uaChrome = new RegExp('Chrome/([0-9]+(?:[.][0-9]+)*)', 'i').exec(userAgent)?.[1] ?? null;
   const uaChromeMajor = uaChrome ? Number(uaChrome.split('.')[0]) : null;
   const brands = parseBrandList(readHeader(req, 'sec-ch-ua'));
-  const fullBrands = parseBrandList(readHeader(req, 'sec-ch-ua-full-version-list'));
+  const fullVersionHeader = readHeader(req, 'sec-ch-ua-full-version-list');
+  const fullBrands = parseBrandList(fullVersionHeader);
   const platformHeader = readHeader(req, 'sec-ch-ua-platform').replace(/^"|"$/g, '');
   const mobileHeader = readHeader(req, 'sec-ch-ua-mobile');
   const forbiddenBrand = [...brands, ...fullBrands].find((item) => DISALLOWED_BRANDS.test(item.brand));
@@ -100,30 +101,34 @@ export function inspectAndroidChrome(req: ApiRequest, clientHints?: unknown): An
     detail: supportedChrome ? 'The browser user-agent reports Chrome 130 or newer.' : 'The server could not confirm a supported Chrome 130+ version from the browser request.',
     fix: supportedChrome ? 'No action needed.' : 'Install or update Google Chrome from Google Play, then open the original link directly in Chrome.',
   });
+  const acceptedBrowserBrand = Boolean(headerChrome) && !forbiddenBrand && !forbiddenUserAgent;
   add({
-    id: 'browser-brand', label: 'Browser brand', status: forbiddenBrand || forbiddenUserAgent ? 'fail' : headerChrome ? 'pass' : 'warn',
-    observed: forbiddenBrand?.brand ?? (headerChrome ? headerChrome.brand : 'Google Chrome brand hint not sent; Chrome user-agent checked instead'),
-    detail: forbiddenBrand || forbiddenUserAgent ? 'The request identifies a browser that is not accepted for this capture flow.' : headerChrome ? 'The browser sent a Google Chrome Client Hint.' : 'The optional Sec-CH-UA brand header was absent. The server used the Chrome user-agent instead; brand hints are not required to proceed.',
-    fix: forbiddenBrand || forbiddenUserAgent ? 'Copy the request link and open it in the official Google Chrome app, not an in-app browser or another Chromium browser.' : 'No action needed. If this page was opened inside another app, open it directly in Chrome.',
+    id: 'browser-brand', label: 'Browser brand', status: acceptedBrowserBrand ? 'pass' : 'fail',
+    observed: forbiddenBrand?.brand ?? (headerChrome ? headerChrome.brand : 'Required Sec-CH-UA Google Chrome brand not sent'),
+    detail: forbiddenBrand || forbiddenUserAgent ? 'The request identifies a browser that is not accepted for this capture flow.' : headerChrome ? 'The HTTP Sec-CH-UA header includes Google Chrome.' : 'The required Sec-CH-UA header is missing or does not include Google Chrome. A User-Agent string alone is not accepted.',
+    fix: acceptedBrowserBrand ? 'No action needed.' : 'Open the request link directly in the official Google Chrome app. In-app browsers and privacy tools that strip Client Hints are not accepted.',
   });
   add({
-    id: 'platform-hint', label: 'Platform Client Hint', status: platformHeader && platformHeader !== 'Android' ? 'fail' : platformHeader === 'Android' ? 'pass' : 'warn',
-    observed: platformHeader || (claimedPlatform ? `JavaScript reports ${claimedPlatform}; request header absent` : 'Sec-CH-UA-Platform not sent'),
-    detail: platformHeader && platformHeader !== 'Android' ? 'The HTTP platform hint conflicts with Android.' : platformHeader === 'Android' ? 'The HTTP platform hint reports Android.' : 'This optional header was not sent. The Android user-agent check remains available, so its absence is not a rejection.',
-    fix: platformHeader && platformHeader !== 'Android' ? 'Open the link from Chrome on Android and turn off desktop-site mode.' : 'No action needed. Keep Chrome updated and open the link directly if other checks fail.',
+    id: 'platform-hint', label: 'Platform Client Hint', status: platformHeader === 'Android' ? 'pass' : 'fail',
+    observed: platformHeader || (claimedPlatform ? `JavaScript reports ${claimedPlatform}; required HTTP header absent` : 'Required Sec-CH-UA-Platform header not sent'),
+    detail: platformHeader === 'Android' ? 'The HTTP platform hint reports Android.' : platformHeader ? 'The HTTP platform hint does not report Android.' : 'The required Sec-CH-UA-Platform header is missing. A JavaScript or User-Agent claim cannot replace it.',
+    fix: platformHeader === 'Android' ? 'No action needed.' : 'Open the link directly in official Chrome on Android and disable desktop-site mode or privacy settings that strip Client Hints.',
   });
   add({
-    id: 'mobile-hint', label: 'Mobile-device Client Hint', status: mobileHeader === '?0' ? 'fail' : mobileHeader === '?1' ? 'pass' : 'warn',
-    observed: mobileHeader || 'Sec-CH-UA-Mobile not sent',
-    detail: mobileHeader === '?0' ? 'The request identifies itself as desktop/tablet mode.' : mobileHeader === '?1' ? 'The request identifies itself as mobile.' : 'The optional mobile hint is absent; the server does not reject solely because this header is missing.',
-    fix: mobileHeader === '?0' ? 'Disable Chrome’s Desktop site option, then reload the request link.' : 'No action needed unless the browser is in desktop mode.',
+    id: 'mobile-hint', label: 'Mobile-device Client Hint', status: mobileHeader === '?1' ? 'pass' : 'fail',
+    observed: mobileHeader || 'Required Sec-CH-UA-Mobile header not sent',
+    detail: mobileHeader === '?1' ? 'The HTTP request identifies itself as mobile.' : mobileHeader === '?0' ? 'The request identifies itself as desktop/tablet mode.' : 'The required Sec-CH-UA-Mobile header is missing or invalid.',
+    fix: mobileHeader === '?1' ? 'No action needed.' : 'Disable Chrome’s Desktop site option and open the link directly in official Chrome on an Android phone.',
   });
-  const fullVersion = reportedVersion ? Number(reportedVersion.split('.')[0]) : null;
+  const fullVersion = fullHeaderChrome?.version ? Number(fullHeaderChrome.version.split('.')[0]) : null;
+  const fullVersionMissing = !fullVersionHeader;
+  const fullVersionSupported = fullVersion !== null && Number.isFinite(fullVersion) && fullVersion >= 130;
   add({
-    id: 'full-version', label: 'Full Chrome version hint', status: fullVersion === null ? 'warn' : fullVersion >= 130 ? 'pass' : 'fail',
-    observed: reportedVersion ?? 'High-entropy version header not sent',
-    detail: fullVersion === null ? 'The optional full-version header was not present. JavaScript-provided high-entropy hints are diagnostic only; their absence is not a blocker.' : fullVersion >= 130 ? 'The reported full version is supported.' : 'The reported full Chrome version is below 130.',
-    fix: fullVersion !== null && fullVersion < 130 ? 'Update Chrome from Google Play and reopen the request link.' : 'No action needed. Missing optional full-version headers are not a blocker.',
+    id: 'full-version', label: 'Full Chrome version hint',
+    status: fullVersionMissing ? 'warn' : fullVersionSupported ? 'pass' : 'fail',
+    observed: fullVersionMissing ? 'Sec-CH-UA-Full-Version-List not sent' : fullHeaderChrome?.version ?? fullVersionHeader,
+    detail: fullVersionMissing ? 'The full-version header is optional. Its absence is recorded as a warning.' : fullVersionSupported ? 'The HTTP full-version list reports Google Chrome 130 or newer.' : 'The full-version header is present but does not contain a supported Google Chrome 130+ version.',
+    fix: !fullVersionMissing && !fullVersionSupported ? 'Update official Google Chrome to version 130 or newer and retry.' : 'No action needed.',
   });
   add({
     id: 'hardware-attestation', label: 'Hardware integrity', status: 'warn',
@@ -139,7 +144,7 @@ export function inspectAndroidChrome(req: ApiRequest, clientHints?: unknown): An
     browser: forbiddenBrand?.brand ?? (forbiddenUserAgent ? 'Non-Chrome browser' : headerChrome?.brand ?? 'Chrome user-agent'),
     browserVersion: reportedVersion,
     serverCheckedAt: new Date().toISOString(),
-    summary: compatible ? 'The server accepted this Android/Chrome compatibility check. Optional Client Hints may be missing; hardware attestation is still pending.' : `${failed.length} device check(s) need attention: ${failed.map((item) => item.label).join(', ')}.`,
+    summary: compatible ? 'The server confirmed Android Chrome using the required HTTP Client Hints. Hardware attestation is still pending.' : `${failed.length} device check(s) need attention: ${failed.map((item) => item.label).join(', ')}.`,
     checks,
   };
 }
@@ -462,25 +467,52 @@ function geoDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): 
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
   return 6371.0088 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
-export function getIpGeoDistance(req: ApiRequest, location: Record<string, unknown>): number {
+export interface IpGeoDetails {
+  clientIp: string | null;
+  ipCity: string | null;
+  ipRegion: string | null;
+  ipCountry: string | null;
+  ipGeoDistanceKm: number | null;
+}
+function decodeIpGeoHeader(value: string): string | null {
+  if (!value) return null;
+  try { return decodeURIComponent(value); }
+  catch { return value; }
+}
+export function getIpGeoDistance(req: ApiRequest, location: Record<string, unknown>): IpGeoDetails {
   const parseCoordinate = (raw: unknown): number => {
     if (typeof raw !== 'string' && typeof raw !== 'number') return Number.NaN;
     if (typeof raw === 'string' && !raw.trim()) return Number.NaN;
     return Number(raw);
   };
-  const latitude = parseCoordinate(location.latitude); const longitude = parseCoordinate(location.longitude);
-  const accuracy = Number(location.accuracyMeters);
+  const latitude = parseCoordinate(location.latitude);
+  const longitude = parseCoordinate(location.longitude);
+  const accuracy = parseCoordinate(location.accuracyMeters);
+
+  // GPS remains mandatory and is validated independently of edge geolocation.
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+      !Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 100) {
+    throw new ApiError('Valid precise GPS location with accuracy of 100 metres or better is required.', 403);
+  }
+
   const edgeLatitude = parseCoordinate(readHeader(req, 'x-vercel-ip-latitude'));
   const edgeLongitude = parseCoordinate(readHeader(req, 'x-vercel-ip-longitude'));
-  const city = readHeader(req, 'x-vercel-ip-city');
-  const country = readHeader(req, 'x-vercel-ip-country');
-  if (![latitude, longitude, accuracy, edgeLatitude, edgeLongitude].every(Number.isFinite) ||
-      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
-      edgeLatitude < -90 || edgeLatitude > 90 || edgeLongitude < -180 || edgeLongitude > 180 ||
-      accuracy <= 0 || accuracy > 100 || !city || !country) {
-    throw new ApiError('Precise GPS and Vercel edge geolocation are required. Enable precise location and retry.', 403);
-  }
-  return Math.round(geoDistanceKm(latitude, longitude, edgeLatitude, edgeLongitude) * 100) / 100;
+  const validEdgeCoordinates = Number.isFinite(edgeLatitude) && Number.isFinite(edgeLongitude) &&
+    edgeLatitude >= -90 && edgeLatitude <= 90 && edgeLongitude >= -180 && edgeLongitude <= 180;
+  const forwardedFor = readHeader(req, 'x-forwarded-for');
+  const forwardedClientIp = forwardedFor.split(',')[0]?.trim();
+  const realClientIp = readHeader(req, 'x-real-ip');
+
+  return {
+    clientIp: forwardedClientIp || realClientIp || null,
+    ipCity: decodeIpGeoHeader(readHeader(req, 'x-vercel-ip-city')),
+    ipRegion: decodeIpGeoHeader(readHeader(req, 'x-vercel-ip-country-region')),
+    ipCountry: readHeader(req, 'x-vercel-ip-country') || null,
+    ipGeoDistanceKm: validEdgeCoordinates
+      ? Math.round(geoDistanceKm(latitude, longitude, edgeLatitude, edgeLongitude) * 100) / 100
+      : null,
+  };
 }
 export function signServerReceipt(payload: Record<string, unknown>): { payload: Record<string, unknown>; signature: string } {
   const key = getReceiptPrivateKey();
