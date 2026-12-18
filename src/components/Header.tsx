@@ -36,7 +36,7 @@ const Header = () => {
     </div>
     {menuOpen && <div className="mobile-menu-backdrop" role="presentation" onClick={() => setMenuOpen(false)}>
       <nav className="mobile-nav-drawer" id="mobile-navigation" aria-label="Mobile navigation" onClick={event => event.stopPropagation()}>
-        <span className="mobile-nav-heading">MENU</span>{renderLinks(() => setMenuOpen(false))}
+        <span className="mobile-nav-heading">MENU</span>{renderLinks(() => setMenuOpen(false))}<div className="mobile-nav-secondary"><NavLink to="/use-cases" onClick={() => setMenuOpen(false)}>Use Cases</NavLink><NavLink to="/about" onClick={() => setMenuOpen(false)}>About</NavLink><NavLink to="/contact" onClick={() => setMenuOpen(false)}>Contact</NavLink></div>
       </nav>
     </div>}</header>
   );

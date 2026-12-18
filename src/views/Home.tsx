@@ -133,14 +133,16 @@ const Home: React.FC = () => {
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-hero-copy">
           <p className="hero-eyebrow"><span className="eyebrow-mark" /> CAPTURE <span className="eyebrow-divider">/</span> BY NEUBOFY</p>
-          <h1 id="home-title">Request a photo.<br /><span>Receive it privately.</span></h1>
+          <h1 id="home-title">Request a live photo.<br /><span>Not a gallery upload.</span></h1>
           <p className="hero-description">
-            Share one link. The photo and available capture details are encrypted for your request key. Hardware verification is performed before a signed receipt is issued.
+            Create a request link and send it to someone who can take a live photo in official Android Chrome. They send you the locked .capture file over WhatsApp or email; only your browser can unlock and verify it, and no photo is uploaded to a server.
           </p>
           <div className="hero-facts">
-            <span><LockKeyhole size={16} aria-hidden="true" /> Encrypted for your key</span>
-            <span><ShieldAlert size={16} aria-hidden="true" /> Keys stay in this browser</span>
+            <span><LockKeyhole size={16} aria-hidden="true" /> Live camera only — no gallery uploads</span>
+            <span><ShieldAlert size={16} aria-hidden="true" /> Zero server photo storage</span>
+            <span><LockKeyhole size={16} aria-hidden="true" /> Private keys stay in this browser</span>
           </div>
+          <nav className="home-info-links" aria-label="Learn about Capture"><a href="#/use-cases">See real-world use cases</a><span aria-hidden="true">·</span><a href="#/about">How it works</a></nav>
         </div>
 
         <aside className="creation-panel" aria-labelledby="create-request-title">
