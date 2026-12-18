@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Upload, AlertCircle, Download, MapPin, ArrowLeft, FileJson, ShieldCheck, Image as ImageIcon } from 'lucide-react';
+import { Upload, AlertCircle, Download, MapPin, ArrowLeft, ShieldCheck, Image as ImageIcon, FileText, ChevronDown } from 'lucide-react';
 import { decryptImage, extractRecipientPublicKey, toBase64, type DecryptedCapture } from '../utils/crypto';
 import { createImageFilename } from '../utils/capture';
 import { getAllRequests } from '../utils/db';
@@ -19,10 +19,62 @@ interface UnlockRouteState {
   };
 }
 
+
+interface DetailField { label: string; value: unknown; mono?: boolean; }
+
+const formatDetailValue = (value: unknown): string => {
+  if (value === null || value === undefined || value === '') return 'Not provided';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.length ? value.map(formatDetailValue).join(', ') : 'None';
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => {
+        const readableKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
+        return `${readableKey}: ${formatDetailValue(item)}`;
+      })
+      .join(' · ') || 'Not provided';
+  }
+  return String(value);
+};
+
+const formatDetailDate = (value?: string | null): string => {
+  if (!value) return 'Not provided';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+};
+
+const formatDetailBytes = (value?: number | null): string => {
+  if (value === null || value === undefined || !Number.isFinite(value)) return 'Not provided';
+  if (value < 1024) return `${value} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let size = value / 1024;
+  let unit = units[0];
+  for (let index = 1; size >= 1024 && index < units.length; index += 1) {
+    size /= 1024;
+    unit = units[index];
+  }
+  return `${size.toFixed(size >= 10 ? 1 : 2)} ${unit}`;
+};
+
+const DetailGroup: React.FC<{ title: string; fields: DetailField[] }> = ({ title, fields }) => (
+  <section className="unlock-detail-info-group">
+    <h3>{title}</h3>
+    <dl>
+      {fields.map((field) => (
+        <div key={field.label}>
+          <dt>{field.label}</dt>
+          <dd>{field.mono ? <code>{formatDetailValue(field.value)}</code> : formatDetailValue(field.value)}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+);
+
 const Unlock: React.FC = () => {
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isDecrypting, setIsDecrypting] = useState(false);
+  const [additionalInfoOpen, setAdditionalInfoOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { requestId } = useParams<{ requestId: string }>();
@@ -140,17 +192,6 @@ const Unlock: React.FC = () => {
   if (hasDetailState && previewUrl && decrypted && metadata && matchedRequest && routeState) {
     const accuracy = metadata.location.accuracyMeters;
     const mapsUrl = `https://www.google.com/maps?q=${metadata.location.latitude},${metadata.location.longitude}`;
-    const fileReport = {
-      format: routeState.packageHeader.format,
-      sourceFile: routeState.sourceFile,
-      packageHeader: routeState.packageHeader,
-      receiptSignatureVerified: decrypted.receiptVerified,
-      imageHashVerified: decrypted.imageHashVerified,
-      imageMimeType: metadata.image.mimeType,
-      imageSizeBytes: metadata.image.sizeBytes,
-      imageSha256: metadata.image.sha256,
-    };
-
     return (
       <main className="unlock-detail-page">
         <div className="unlock-detail-topbar">
@@ -171,7 +212,6 @@ const Unlock: React.FC = () => {
           <div className="unlock-detail-media"><img src={previewUrl} alt={`Unlocked photo for ${matchedRequest.id}`} /></div>
           <div className="unlock-detail-actions">
             <button className="btn btn-primary" onClick={downloadImage}><Download size={17} /> Save photo</button>
-            <button className="btn btn-outline" onClick={downloadReport}><FileJson size={17} /> Export full details</button>
           </div>
         </section>
 
@@ -193,23 +233,162 @@ const Unlock: React.FC = () => {
           <p>Hardware attestation in signed receipt: <b>{String(decrypted.serverReceipt.payload.hardwareAttested)}</b></p>
         </section>
 
-        <section className="unlock-technical-section">
-          <div className="unlock-technical-heading">
-            <h2>Technical details</h2>
-            <p>All fields decoded from the encrypted file and its signed receipt.</p>
+        <section className="unlock-additional-info-card">
+          <div className="unlock-additional-info-header">
+            <button
+              className="unlock-additional-info-toggle"
+              type="button"
+              aria-expanded={additionalInfoOpen}
+              onClick={() => setAdditionalInfoOpen((open) => !open)}
+            >
+              <span className="unlock-additional-info-icon"><FileText size={18} /></span>
+              <span className="unlock-additional-info-copy">
+                <strong>Additional information</strong>
+                <small>Capture, device, camera, location and verification details</small>
+              </span>
+              <ChevronDown className={additionalInfoOpen ? 'is-expanded' : ''} size={19} />
+            </button>
+            {additionalInfoOpen && (
+              <button
+                className="unlock-additional-info-download"
+                type="button"
+                onClick={downloadReport}
+                aria-label="Download all capture details"
+                title="Download all capture details"
+              >
+                <Download size={18} />
+              </button>
+            )}
           </div>
-          <details className="unlock-data-section" open>
-            <summary>Capture metadata <span>All captured fields</span></summary>
-            <pre>{JSON.stringify(metadata, null, 2)}</pre>
-          </details>
-          <details className="unlock-data-section" open>
-            <summary>Signed server receipt <span>Signature and attestation data</span></summary>
-            <pre>{JSON.stringify(decrypted.serverReceipt, null, 2)}</pre>
-          </details>
-          <details className="unlock-data-section" open>
-            <summary>Encrypted package header <span>CAPTURE3 container information</span></summary>
-            <pre>{JSON.stringify(fileReport, null, 2)}</pre>
-          </details>
+
+          <div className="unlock-additional-info-content" hidden={!additionalInfoOpen}>
+            <div className="unlock-additional-info-grid">
+              <DetailGroup title="Capture" fields={[
+                { label: 'Captured at', value: formatDetailDate(metadata.capturedAt) },
+                { label: 'Time zone', value: metadata.timezone },
+                { label: 'Capture ID', value: metadata.captureId, mono: true },
+                { label: 'Request ID', value: metadata.requestId, mono: true },
+                { label: 'Metadata version', value: metadata.schemaVersion },
+              ]} />
+              <DetailGroup title="Image file" fields={[
+                { label: 'Format', value: metadata.image.mimeType },
+                { label: 'Dimensions', value: `${metadata.image.width} × ${metadata.image.height} px` },
+                { label: 'File size', value: formatDetailBytes(metadata.image.sizeBytes) },
+                { label: 'SHA-256 checksum', value: metadata.image.sha256, mono: true },
+              ]} />
+              <DetailGroup title="Location data" fields={[
+                { label: 'Latitude', value: metadata.location.latitude, mono: true },
+                { label: 'Longitude', value: metadata.location.longitude, mono: true },
+                { label: 'Reported accuracy', value: Number.isFinite(metadata.location.accuracyMeters) ? `±${metadata.location.accuracyMeters} m` : null },
+                { label: 'Altitude', value: metadata.location.altitudeMeters === null ? null : `${metadata.location.altitudeMeters} m` },
+                { label: 'Altitude accuracy', value: metadata.location.altitudeAccuracyMeters === null ? null : `±${metadata.location.altitudeAccuracyMeters} m` },
+                { label: 'Heading', value: metadata.location.headingDegrees === null ? null : `${metadata.location.headingDegrees}°` },
+                { label: 'Speed', value: metadata.location.speedMetersPerSecond === null ? null : `${metadata.location.speedMetersPerSecond} m/s` },
+                { label: 'Location acquired', value: formatDetailDate(metadata.location.acquiredAt) },
+              ]} />
+              <DetailGroup title="Device" fields={[
+                { label: 'Model', value: metadata.device.model },
+                { label: 'Platform version', value: metadata.device.platformVersion },
+                { label: 'Architecture', value: metadata.device.architecture },
+                { label: 'CPU cores', value: metadata.device.hardwareConcurrency },
+                { label: 'Device memory', value: metadata.device.deviceMemoryGb === null ? null : `${metadata.device.deviceMemoryGb} GB` },
+                { label: 'Touch points', value: metadata.device.maxTouchPoints },
+                { label: 'Screen size', value: `${metadata.device.screen.width} × ${metadata.device.screen.height} px` },
+                { label: 'Pixel ratio', value: metadata.device.screen.pixelRatio },
+                { label: 'Color depth', value: `${metadata.device.screen.colorDepth}-bit` },
+                { label: 'Orientation', value: metadata.device.screen.orientationType },
+                { label: 'Orientation angle', value: metadata.device.screen.orientationAngle === null ? null : `${metadata.device.screen.orientationAngle}°` },
+              ]} />
+              <DetailGroup title="Browser" fields={[
+                { label: 'Browser', value: [metadata.browser.name, metadata.browser.version].filter(Boolean).join(' ') },
+                { label: 'Vendor', value: metadata.browser.vendor },
+                { label: 'Platform', value: metadata.browser.platform },
+                { label: 'Language', value: metadata.browser.language },
+                { label: 'Available languages', value: metadata.browser.languages },
+                { label: 'User agent', value: metadata.browser.userAgent, mono: true },
+                { label: 'Browser hints', value: metadata.browser.userAgentHints },
+              ]} />
+              <DetailGroup title="Camera" fields={[
+                { label: 'Camera label', value: metadata.camera.label },
+                { label: 'Facing mode', value: metadata.camera.facingMode },
+                { label: 'Resolution', value: metadata.camera.width && metadata.camera.height ? `${metadata.camera.width} × ${metadata.camera.height} px` : null },
+                { label: 'Frame rate', value: metadata.camera.frameRate === null ? null : `${metadata.camera.frameRate} fps` },
+                { label: 'Aspect ratio', value: metadata.camera.aspectRatio },
+                { label: 'Torch available', value: metadata.camera.torchAvailable },
+                { label: 'Zoom range', value: metadata.camera.zoomRange },
+                { label: 'Focus mode', value: metadata.camera.focusMode },
+                { label: 'Exposure mode', value: metadata.camera.exposureMode },
+                { label: 'Exposure compensation', value: metadata.camera.exposureCompensation },
+                { label: 'Camera ID checksum', value: metadata.camera.deviceIdSha256, mono: true },
+              ]} />
+              <DetailGroup title="Capture signals" fields={[
+                { label: 'Frame variance', value: metadata.pixelEvidence.frameVariance },
+                { label: 'Pixel burst check', value: metadata.pixelEvidence.burstPassed },
+                { label: 'Probe type', value: metadata.pixelEvidence.probeType },
+                { label: 'Probe responded', value: metadata.pixelEvidence.probeResponded },
+                { label: 'Browser identity matched', value: metadata.integrityChecks?.browserIdentityMatched },
+                { label: 'Mobile platform detected', value: metadata.integrityChecks?.mobilePlatform },
+                { label: 'Automation detected', value: metadata.integrityChecks?.webdriverDetected },
+                { label: 'Automation signals', value: metadata.integrityChecks?.automationSignals },
+                { label: 'Camera stream live', value: metadata.integrityChecks?.cameraStreamLive },
+                { label: 'Camera frame advanced', value: metadata.integrityChecks?.cameraFrameAdvanced },
+                { label: 'Camera label available', value: metadata.integrityChecks?.cameraLabelAvailable },
+                { label: 'Camera label flagged', value: metadata.integrityChecks?.cameraLabelFlagged },
+                { label: 'Page visible', value: metadata.integrityChecks?.pageVisible },
+                { label: 'Location signals', value: metadata.integrityChecks ? `${metadata.integrityChecks.locationFresh ? 'Fresh' : 'Not fresh'} · ${metadata.integrityChecks.locationValid ? 'Valid' : 'Invalid'}` : null },
+                { label: 'Integrity pixel burst', value: metadata.integrityChecks?.pixelBurstPassed },
+                { label: 'Integrity pixel probe', value: metadata.integrityChecks?.pixelProbeResponded },
+              ]} />
+              <DetailGroup title="Verification" fields={[
+                { label: 'Signed receipt', value: decrypted.receiptVerified ? 'Verified' : 'Not verified' },
+                { label: 'Image checksum', value: decrypted.imageHashVerified ? 'Verified' : 'Not verified' },
+                { label: 'File format', value: `CAPTURE${decrypted.formatVersion}` },
+                { label: 'Verified boot claim', value: decrypted.serverReceipt.payload.verifiedBoot },
+                { label: 'Device locked claim', value: decrypted.serverReceipt.payload.deviceLocked },
+                { label: 'Hardware attestation claim', value: decrypted.serverReceipt.payload.hardwareAttested },
+              ]} />
+              {metadata.session && (
+                <DetailGroup title="Capture session" fields={[
+                  { label: 'Page opened', value: formatDetailDate(metadata.session.pageOpenedAt) },
+                  { label: 'Page-to-capture time', value: `${metadata.session.pageToCaptureMs} ms` },
+                  { label: 'Camera ready-to-capture', value: metadata.session.cameraReadyToCaptureMs === null ? null : `${metadata.session.cameraReadyToCaptureMs} ms` },
+                  { label: 'Camera permission duration', value: `${metadata.session.cameraPermissionDurationMs} ms` },
+                  { label: 'Location permission duration', value: `${metadata.session.locationPermissionDurationMs} ms` },
+                  { label: 'Permission attempts', value: metadata.session.permissionAttempts },
+                  { label: 'Capture attempts', value: metadata.session.captureAttempts },
+                  { label: 'Retakes', value: metadata.session.retakeCount },
+                  { label: 'Camera switches', value: metadata.session.cameraSwitchCount },
+                ]} />
+              )}
+              <DetailGroup title="Signed server receipt" fields={[
+                { label: 'Challenge ID', value: decrypted.serverReceipt.payload.challengeId, mono: true },
+                { label: 'Receipt nonce', value: decrypted.serverReceipt.payload.nonce, mono: true },
+                { label: 'Request ID', value: decrypted.serverReceipt.payload.requestId, mono: true },
+                { label: 'Ciphertext SHA-256', value: decrypted.serverReceipt.payload.ciphertextSha256, mono: true },
+                { label: 'Server captured at', value: formatDetailDate(decrypted.serverReceipt.payload.serverCapturedAt) },
+                { label: 'IP geolocation distance', value: `${decrypted.serverReceipt.payload.ipGeoDistanceKm} km` },
+                { label: 'Browser headers matched', value: decrypted.serverReceipt.payload.browserHeadersMatched },
+                { label: 'Receipt signature', value: decrypted.serverReceipt.signature, mono: true },
+              ]} />
+              <DetailGroup title="Encrypted file" fields={[
+                { label: 'Container format', value: routeState.packageHeader.format },
+                { label: 'Selected file name', value: routeState.sourceFile.name, mono: true },
+                { label: 'Original file size', value: formatDetailBytes(routeState.sourceFile.sizeBytes) },
+                { label: 'Original MIME type', value: routeState.sourceFile.mimeType },
+                { label: 'Last modified', value: routeState.sourceFile.lastModified ? formatDetailDate(new Date(routeState.sourceFile.lastModified).toISOString()) : 'Not provided' },
+                { label: 'Recipient public key', value: routeState.packageHeader.recipientPublicKey, mono: true },
+                { label: 'Ephemeral public key', value: routeState.packageHeader.ephemeralPublicKey, mono: true },
+                { label: 'Package nonce', value: routeState.packageHeader.nonce, mono: true },
+                { label: 'Ciphertext size', value: formatDetailBytes(routeState.packageHeader.ciphertextLengthBytes) },
+              ]} />
+            </div>
+            {metadata.limitations.length > 0 && (
+              <section className="unlock-detail-info-group unlock-detail-info-limitations">
+                <h3>Important limitations</h3>
+                <ul>{metadata.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}</ul>
+              </section>
+            )}
+          </div>
         </section>
 
         <p className="unlock-experimental-note">
