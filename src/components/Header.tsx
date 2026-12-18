@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Link2, Unlock, Settings, Menu, X, Download } from 'lucide-react';
-
-interface InstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
+import { Home, Link2, Unlock, Settings, Menu, X } from 'lucide-react';
 
 const navigation = [
   { to: '/', label: 'New Request', Icon: Home, end: true },
@@ -16,9 +11,6 @@ const navigation = [
 
 const Header = () => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
-  const [installStatus, setInstallStatus] = useState('');
-  const [isInstalled, setIsInstalled] = useState(false);
   const location = useLocation();
 
   useEffect(() => { setMenuOpen(false); }, [location.pathname, location.search]);
@@ -72,14 +64,11 @@ const Header = () => {
           <span className="brand-wordmark"><strong>CAPTURE</strong><small>BY NEUBOFY</small></span>
         </NavLink>
         <nav className="primary-nav desktop-primary-nav" aria-label="Main navigation">{renderLinks()}</nav>
-        {!isInstalled && <button className="install-app-button" type="button" onClick={() => void handleInstall()}><Download size={16} aria-hidden="true" /><span>Install app</span></button>}
-        {isInstalled && <span className="install-app-installed" role="status">Installed</span>}
         <button className="mobile-menu-button" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={menuOpen} aria-controls="mobile-navigation" onClick={() => setMenuOpen((open) => !open)}>
           {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
         </button>
       </div>
-      {installStatus && <p className="install-app-status" role="status" aria-live="polite">{installStatus}</p>}
       {menuOpen && (
         <div className="mobile-menu-backdrop" role="presentation" onClick={() => setMenuOpen(false)}>
           <nav className="mobile-nav-drawer" id="mobile-navigation" aria-label="Mobile navigation"

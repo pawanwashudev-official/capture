@@ -14,7 +14,6 @@ interface RequestItem {
 const SettingsView: React.FC = () => {
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [status, setStatus] = useState<{ type: 'success' | 'error', message: string } | null>(null);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   const loadRequests = async () => {
     try {
@@ -28,26 +27,8 @@ const SettingsView: React.FC = () => {
   useEffect(() => {
     loadRequests();
 
-    const handleBeforeInstallPrompt = (e: Event | any) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    };
+    return undefined;
   }, []);
-
-  const handleInstall = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setDeferredPrompt(null);
-    }
-  };
 
 
   const showStatus = (type: 'success' | 'error', message: string) => {
@@ -133,7 +114,7 @@ const SettingsView: React.FC = () => {
   return (
     <div className="settings-view">
       <h2>Settings</h2>
-      <p style={{ marginBottom: '2rem' }}>Manage your data and security configurations.</p>
+      <p style={{ marginBottom: '2rem' }}>Manage your saved request keys and backups.</p>
 
       {status && (
         <div className="card" style={{ 

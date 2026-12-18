@@ -472,3 +472,37 @@ a { color: inherit; }
 
 .capture-unsupported-reason{margin:12px 0;padding:11px 13px;border:1px solid #E4AFA8;border-radius:9px;color:#8F2F26!important;background:#FFF3F1;font-size:.82rem;line-height:1.6}.capture-unsupported-reason strong{color:#82271F}
 
+
+
+/* Compact, mobile-first unlocked photo page. */
+.unlock-opened-page{width:min(760px,100%);margin:0 auto;padding:clamp(10px,2vw,22px) 0 28px}
+.unlock-opened-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.unlock-opened-topbar>span{color:#28332D;font-size:.9rem;font-weight:750}
+.unlock-opened-content{display:grid;gap:12px;min-width:0}
+.unlock-opened-image-wrap{display:grid;place-items:center;min-height:180px;max-height:72dvh;padding:8px;border:1px solid #E5E9E5;border-radius:14px;background:#F3F5F3}
+.unlock-opened-image-wrap img{display:block;max-width:100%;max-height:68dvh;width:auto;height:auto;object-fit:contain;border-radius:8px}
+.unlock-opened-download{width:100%;min-height:48px}
+.unlock-gps-card{padding:14px;border:1px solid #E1E7E2;border-radius:12px;background:#fff}
+.unlock-gps-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.unlock-gps-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:10px;color:#B9561D;background:#FFF1E8}
+.unlock-gps-heading>div{display:grid;gap:3px;min-width:0;flex:1}
+.unlock-gps-heading strong{color:#29342D;font-size:.86rem}
+.unlock-gps-heading small{color:#77817A;font-size:.72rem}
+.unlock-gps-heading>b{color:#29342D;font-size:.92rem;white-space:nowrap}
+.unlock-opened-time{margin:0;color:#737D76;font-size:.75rem}
+.unlock-experimental-note{margin:2px 0 0;padding:12px 13px;border:1px solid #E8E2D8;border-radius:10px;color:#6C6255!important;background:#FAF8F4;font-size:.74rem!important;line-height:1.6}
+.unlock-experimental-note strong{color:#554638}
+.unlock-select-card>p{margin-bottom:18px}
+.unlock-upload-content{display:flex;min-height:160px;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center}
+.unlock-upload-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;color:#B9561D;background:#FFF0E5}
+.unlock-upload-content strong{color:#28332D;font-size:.95rem}
+.unlock-upload-content small{color:#77817A;font-size:.76rem}
+.unlock-error{display:flex;align-items:flex-start;gap:9px;margin-top:14px;padding:12px;border:1px solid #F0D0CC;border-radius:10px;color:#9B3028;background:#FFF6F5;font-size:.8rem;line-height:1.5}
+.unlock-error svg{flex:0 0 auto;margin-top:1px}
+@media(max-width:600px){
+ .unlock-opened-page{padding-top:4px}
+ .unlock-opened-image-wrap{min-height:140px;padding:5px;border-radius:11px}
+ .unlock-opened-image-wrap img{max-height:62dvh}
+ .unlock-gps-card{padding:12px}
+ .unlock-opened-topbar .btn{min-height:40px;padding:8px 12px}
+}
