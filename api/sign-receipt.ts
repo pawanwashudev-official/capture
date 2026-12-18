@@ -3,7 +3,7 @@ import {
   ApiError, assertOfficialAndroidChrome, expectedWebAuthnChallenge, getIpGeoDistance,
   noStore, readJsonBody, respondError, signServerReceipt, verifyAndroidKeyAttestation,
   verifyChallengeToken
-} from './_lib/security';
+} from '../lib/capture-security';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   noStore(res);

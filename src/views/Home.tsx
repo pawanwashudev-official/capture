@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, Link2, LockKeyhole, Plus, ShieldAlert } from 'lucide-react';
 import { generateKeyPair } from '../utils/crypto';
 import { createRequestConfirmationId } from '../utils/capture';

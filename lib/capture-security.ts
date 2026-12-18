@@ -13,7 +13,13 @@ export interface ChallengePayload {
   probeType: 'exposure' | 'zoom';
 }
 export class ApiError extends Error {
-  constructor(message: string, readonly statusCode = 400) { super(message); this.name = 'ApiError'; }
+  readonly statusCode: number;
+
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = statusCode;
+  }
 }
 const ORIGIN = 'https://capture.neubofy.in';
 const RP_ID = 'capture.neubofy.in';

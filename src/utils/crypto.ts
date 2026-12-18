@@ -46,17 +46,20 @@ export const fromBase64 = (base64: string): Uint8Array => {
   try { return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)); }
   catch { throw new Error('The request key has an invalid base64 encoding.'); }
 };
-const toBase64Url = (bytes: Uint8Array): string =>
-  toBase64(bytes).replace(/=/g, '').replaceAll('+', '-').replaceAll('/', '_');
 const fromBase64Url = (value: string): Uint8Array => {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   return fromBase64(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+};
+const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
 };
 export const generateKeyPair = (): KeyPair => {
   const pair = nacl.box.keyPair();
   return { publicKey: toBase64(pair.publicKey), secretKey: toBase64(pair.secretKey) };
 };
-const sha256 = async (bytes: Uint8Array): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
+const sha256 = async (bytes: Uint8Array): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest('SHA-256', toArrayBuffer(bytes)));
 const sha256Hex = async (bytes: Uint8Array): Promise<string> =>
   Array.from(await sha256(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -134,11 +137,11 @@ export async function verifyServerReceipt(receipt: ServerReceipt, ciphertextSha2
       receipt.payload.ciphertextSha256 !== ciphertextSha256) return false;
   try {
     const publicKey = await crypto.subtle.importKey(
-      'spki', fromBase64(encodedKey), { name: 'Ed25519' }, false, ['verify']
+      'spki', toArrayBuffer(fromBase64(encodedKey)), { name: 'Ed25519' }, false, ['verify']
     );
     return crypto.subtle.verify(
-      { name: 'Ed25519' }, publicKey, fromBase64Url(receipt.signature),
-      new TextEncoder().encode(JSON.stringify(receipt.payload))
+      { name: 'Ed25519' }, publicKey, toArrayBuffer(fromBase64Url(receipt.signature)),
+      toArrayBuffer(new TextEncoder().encode(JSON.stringify(receipt.payload)))
     );
   } catch { return false; }
 }
