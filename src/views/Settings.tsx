@@ -131,20 +131,7 @@ const SettingsView: React.FC = () => {
         </div>
       )}
 
-      <section className="card">
-        <h3>PWA Installation</h3>
-        <p>Install Capture on your home screen for a better camera experience.</p>
-        <button 
-          className="btn btn-primary" 
-          onClick={handleInstall} 
-          disabled={!deferredPrompt}
-          style={{ marginBottom: '1rem', opacity: deferredPrompt ? 1 : 0.6 }}
-        >
-          {deferredPrompt ? 'Install Capture' : 'Install prompt unavailable'}
-        </button>
-      </section>
-
-      <section className="card">
+<section className="card">
         <h3>Backup and restore</h3>
         <p>Move your request keys to another device or keep a backup file in a secure location.</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
