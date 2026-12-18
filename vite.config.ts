@@ -7,7 +7,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      injectRegister: null,
+      includeAssets: ['favicon.svg', 'icons/capture-192.png', 'icons/capture-512.png'],
       manifest: {
         name: 'Capture by Neubofy',
         short_name: 'Capture',
@@ -15,9 +16,13 @@ export default defineConfig({
         theme_color: '#08090B',
         background_color: '#08090B',
         display: 'standalone',
-        start_url: '/',
+        start_url: '/#/',
         scope: '/',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }]
+        icons: [
+          { src: '/icons/capture-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/capture-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+        ]
       }
     })
   ],

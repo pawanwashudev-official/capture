@@ -739,3 +739,19 @@ body {
   .footer-bottom { flex-direction: column; align-items: flex-start; gap: 9px; padding: 17px 18px 22px; }
 }
 
+
+/* Server Android check and PWA install control. */
+.capture-server-device-check{display:grid;gap:5px;margin:0 0 18px;padding:13px 14px;border:1px solid #DDE2DE;border-radius:11px;background:#F7F9F7}
+.capture-server-device-check>span{color:#8A552F;font-size:.62rem;font-weight:850;letter-spacing:.12em}
+.capture-server-device-check>strong{color:#24352A;font-size:.86rem}
+.capture-server-device-check>small{color:#65716A;font-size:.75rem;line-height:1.55}
+.capture-server-device-check.is-checking{border-color:#D9E2EA;background:#F4F8FC}
+.capture-server-device-check.is-checking>strong{color:#31536C}
+.capture-server-device-check.is-failed{border-color:#E8C5C1;background:#FFF5F3}
+.capture-server-device-check.is-failed>strong{color:#9A3028}
+.install-app-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid rgba(233,111,36,.42);border-radius:9px;color:#FFF;background:rgba(233,111,36,.16);font-size:.76rem;font-weight:760;white-space:nowrap;cursor:pointer}
+.install-app-button:hover{background:rgba(233,111,36,.25)}
+.install-app-installed{color:#A8D8B7;font-size:.75rem;font-weight:750;white-space:nowrap}
+.install-app-status{max-width:1180px;margin:0 auto;padding:8px 18px;color:#70401F;background:#FFF4EA;font-size:.78rem}
+@media(max-width:760px){.install-app-button{min-height:36px;padding:0 9px;font-size:.7rem}.install-app-button svg{width:15px;height:15px}}
+@media(max-width:390px){.install-app-button{min-height:34px;padding:0 7px;gap:5px;font-size:.66rem}.install-app-installed{font-size:.66rem}}

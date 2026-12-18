@@ -113,11 +113,13 @@ export function getReceiptPrivateKey() {
 }
 export function noStore(res: ApiResponse): void {
   res.setHeader('Cache-Control', 'no-store, max-age=0'); res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 }
 export function respondError(res: ApiResponse, error: unknown): void {
   if (error instanceof ApiError) { res.status(error.statusCode).json({ error: error.message }); return; }
-  res.status(500).json({ error: 'Capture verification could not be completed. No receipt was issued.' });
+  console.error('[capture-api] Unhandled server error:', error);
+  res.status(500).json({ error: 'Capture verification could not be completed. Check the Vercel function logs using the request timestamp.' });
 }
 const sha256 = (data: Buffer | Uint8Array | string) => createHash('sha256').update(data).digest();
 const b64url = (data: Buffer | Uint8Array) => Buffer.from(data).toString('base64url');
