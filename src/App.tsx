@@ -5,6 +5,9 @@ import Requests from './views/Requests';
 import Capture from './views/Capture';
 import Unlock from './views/Unlock';
 import SettingsView from './views/Settings';
+import UseCases from './views/UseCases';
+import About from './views/About';
+import Contact from './views/Contact';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import './App.css';
@@ -16,6 +19,9 @@ const pageMetadata: Record<string, { title: string; description: string }> = {
   '/capture': { title: 'Submit Photo — Capture by Neubofy', description: 'Submit a photo through official Android Google Chrome.' },
   '/unlock': { title: 'Unlock Capture File — Capture by Neubofy', description: 'Automatically unlock CAPTURE3 files with their matching local request key.' },
   '/settings': { title: 'Settings — Capture by Neubofy', description: 'Manage local request keys and secure backups.' },
+  '/use-cases': { title: 'Capture Use Cases — Real-World Live Photo Requests', description: 'Practical ways to request a fresh, encrypted live photo.' },
+  '/about': { title: 'About Capture — Built by Pawan Washudev', description: 'How Capture works, why it was built and what it cannot guarantee.' },
+  '/contact': { title: 'Contact Pawan Washudev & Neubofy — Capture', description: 'Book a meeting or contact Pawan Washudev and Neubofy.' },
 };
 function RouteMetadata() {
   const { pathname } = useLocation();
@@ -29,7 +35,7 @@ function RouteMetadata() {
       : pageMetadata[pathname] ?? pageMetadata['/'];
     document.title = page.title;
     document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', page.description);
-    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', pathname === '/' ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
+    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', ['/', '/use-cases', '/about', '/contact'].includes(pathname) ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
     document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', page.title);
     document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.setAttribute('content', page.description);
   }, [pathname]);
@@ -52,6 +58,9 @@ function AppShell() {
           <Route path="/unlock" element={<Unlock />} />
           <Route path="/unlock/:requestId" element={<Unlock />} />
           <Route path="/settings" element={<SettingsView />} />
+          <Route path="/use-cases" element={<UseCases />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
