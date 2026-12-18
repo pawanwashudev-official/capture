@@ -20,7 +20,13 @@ const pageMetadata: Record<string, { title: string; description: string }> = {
 function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
-    const page = pageMetadata[pathname] ?? pageMetadata['/'];
+    let requestName = '';
+    if (pathname.startsWith('/unlock/')) {
+      try { requestName = decodeURIComponent(pathname.slice('/unlock/'.length)); } catch { requestName = ''; }
+    }
+    const page = requestName
+      ? { title: `${requestName} — Capture by Neubofy`, description: `Unlocked photo and capture details for ${requestName}.` }
+      : pageMetadata[pathname] ?? pageMetadata['/'];
     document.title = page.title;
     document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', page.description);
     document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', pathname === '/' ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
@@ -32,21 +38,24 @@ function RouteMetadata() {
 function AppShell() {
   const { pathname } = useLocation();
   const isReceiverCapturePage = pathname.replace(/\/+$/, '') === '/capture';
+  const isUnlockDetailPage = pathname.startsWith('/unlock/');
+  const isStandalonePage = isReceiverCapturePage || isUnlockDetailPage;
   return (
-    <div className="app-container">
+    <div className={isUnlockDetailPage ? 'app-container unlock-detail-shell' : 'app-container'}>
       <RouteMetadata />
-      {!isReceiverCapturePage && <Header />}
-      <main className="main-content">
+      {!isStandalonePage && <Header />}
+      <main className={isUnlockDetailPage ? 'main-content unlock-detail-main' : 'main-content'}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/capture" element={<Capture />} />
           <Route path="/unlock" element={<Unlock />} />
+          <Route path="/unlock/:requestId" element={<Unlock />} />
           <Route path="/settings" element={<SettingsView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {!isReceiverCapturePage && <Footer />}
+      {!isStandalonePage && <Footer />}
     </div>
   );
 }
