@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Download, Upload, Trash2, ShieldAlert, Check, AlertCircle } from 'lucide-react';
 import { saveRequest, getAllRequests, clearAllRequests } from '../utils/db';
+import nacl from 'tweetnacl';
+import { fromBase64 } from '../utils/crypto';
 
 interface RequestItem {
   id: string;
@@ -80,19 +82,38 @@ const SettingsView: React.FC = () => {
 
     try {
       const text = await file.text();
-      const imported: RequestItem[] = JSON.parse(text);
-      if (!Array.isArray(imported)) throw new Error('Invalid format');
-      
-      for (const req of imported) {
-        if (!req.id || !req.publicKey || !req.secretKey) continue;
-        await saveRequest(req);
-      }
+      const imported: unknown = JSON.parse(text);
+      if (!Array.isArray(imported) || imported.length === 0) throw new Error('Invalid format');
+      const validated: RequestItem[] = imported.map((value: unknown) => {
+        if (!value || typeof value !== 'object') throw new Error('Invalid request entry.');
+        const request = value as Partial<RequestItem>;
+        if (typeof request.id !== 'string' || !request.id.trim() || request.id.length > 80 ||
+            typeof request.publicKey !== 'string' || typeof request.secretKey !== 'string' ||
+            !Number.isSafeInteger(request.createdAt) || (request.createdAt ?? 0) <= 0 ||
+            (request.createdAt ?? 0) > Date.now() + 5 * 60_000) {
+          throw new Error('A request entry has an invalid name, key or creation timestamp.');
+        }
+        const publicKey = fromBase64(request.publicKey);
+        const secretKey = fromBase64(request.secretKey);
+        if (publicKey.length !== nacl.box.publicKeyLength || secretKey.length !== nacl.box.secretKeyLength) {
+          throw new Error('A request key must contain 32-byte base64 public and private keys.');
+        }
+        const derived = nacl.box.keyPair.fromSecretKey(secretKey);
+        if (!nacl.verify(publicKey, derived.publicKey)) throw new Error('A public/private request-key pair does not match.');
+        return {
+          id: request.id,
+          publicKey: request.publicKey,
+          secretKey: request.secretKey,
+          createdAt: request.createdAt as number,
+        };
+      });
+      for (const req of validated) await saveRequest(req);
       await loadRequests();
-      showStatus('success', 'Backup restored successfully!');
+      showStatus('success', 'All request keys passed validation and the backup was restored.');
       e.target.value = ''; 
     } catch (err) {
       console.error(err);
-      showStatus('error', 'Import failed. Invalid file format.');
+      showStatus('error', err instanceof Error ? err.message : 'Import failed. Invalid file format.');
     }
   };
 

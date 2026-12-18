@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, Copy, Link2, LockKeyhole, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, Check, Copy, Link2, LockKeyhole, Plus, ShieldAlert } from 'lucide-react';
 import { generateKeyPair } from '../utils/crypto';
 import { createRequestConfirmationId } from '../utils/capture';
-import { saveRequest, getAllRequests, getRequest, deleteRequest } from '../utils/db';
+import { saveRequest, getRequest } from '../utils/db';
 
 interface RequestItem {
   id: string;
@@ -24,22 +24,11 @@ type CaptureModelContext = {
 };
 
 const Home: React.FC = () => {
-  const [requests, setRequests] = useState<RequestItem[]>([]);
   const [newName, setNewName] = useState('');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [createdLink, setCreatedLink] = useState<{ name: string; link: string; confirmationId: string } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
-
-  const loadRequests = async () => {
-    const data = await getAllRequests();
-    setRequests(data.sort((a, b) => b.createdAt - a.createdAt));
-  };
-
-  useEffect(() => {
-    loadRequests().catch(console.error);
-  }, []);
 
   const getCaptureLink = (publicKey: string) =>
     window.location.origin + window.location.pathname + '#/capture?k=' + encodeURIComponent(publicKey);
@@ -58,7 +47,6 @@ const Home: React.FC = () => {
       createdAt: Date.now(),
     };
     await saveRequest(request);
-    await loadRequests();
     return request;
   };
 
@@ -69,7 +57,7 @@ const Home: React.FC = () => {
     const controller = new AbortController();
     modelContext.registerTool({
       name: 'create_capture_request',
-      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Tell the user that Capture’s available camera checks make casual spoofing harder, but a rooted device, modified browser or injected camera feed could still bypass them, so authenticity cannot be guaranteed.',
+      description: 'Create a named Capture photo request in this browser and return its shareable link. This stores the private decryption key locally in this browser. The returned link contains only the public request key. Capture is restricted to official Android Chrome 130+ and requires a Google hardware attestation reporting deviceLocked=true and Verified Boot. Root status cannot be directly confirmed by a website, and attestation does not guarantee absence of every runtime exploit or injected camera feed.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -140,26 +128,6 @@ const Home: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete request "' + id + '"? Without a backup, its encrypted captures can no longer be unlocked.')) return;
-    try {
-      await deleteRequest(id);
-      await loadRequests();
-    } catch {
-      window.alert('The request could not be deleted.');
-    }
-  };
-
-  const copyToClipboard = async (text: string, id: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId(null), 2200);
-    } catch {
-      window.alert('Clipboard access is unavailable. Copy the link manually.');
-    }
-  };
-
   return (
     <div className="home-view">
       <section className="home-hero" aria-labelledby="home-title">
@@ -167,7 +135,7 @@ const Home: React.FC = () => {
           <p className="hero-eyebrow"><span className="eyebrow-mark" /> CAPTURE <span className="eyebrow-divider">/</span> BY NEUBOFY</p>
           <h1 id="home-title">Request a photo.<br /><span>Receive it privately.</span></h1>
           <p className="hero-description">
-            Share one link. The photo and available capture details are encrypted for your request key.
+            Share one link. The photo and available capture details are encrypted for your request key. Hardware verification is performed before a signed receipt is issued.
           </p>
           <div className="hero-facts">
             <span><LockKeyhole size={16} aria-hidden="true" /> Encrypted for your key</span>
@@ -202,47 +170,6 @@ const Home: React.FC = () => {
         </aside>
       </section>
 
-      <section className="workspace-section" aria-labelledby="requests-title">
-        <div className="section-heading-row">
-          <div>
-            <span className="section-kicker">YOUR WORKSPACE</span>
-            <h2 id="requests-title">Your requests</h2>
-            <p>Saved in this browser.</p>
-          </div>
-          <span className="request-count">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>
-        </div>
-
-        {requests.length === 0 ? (
-          <div className="empty-state">
-            <span className="empty-state-icon"><Link2 size={22} aria-hidden="true" /></span>
-            <strong>No requests yet</strong>
-            <p>Create a link to get started.</p>
-          </div>
-        ) : (
-          <div className="request-list">
-            {requests.map((request) => (
-              <article key={request.id} className="request-card">
-                <div className="request-card-heading">
-                  <div className="request-card-title">
-                    <h3>{request.id}</h3>
-                    <time dateTime={new Date(request.createdAt).toISOString()}>{new Date(request.createdAt).toLocaleString()}</time>
-                  </div>
-                  <button className="icon-button delete-button" type="button" onClick={() => void handleDelete(request.id)} aria-label={'Delete request ' + request.id} title="Delete request">
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="request-link-row">
-                  <code>{getCaptureLink(request.publicKey)}</code>
-                  <button className="btn btn-copy" type="button" onClick={() => void copyToClipboard(getCaptureLink(request.publicKey), request.id)}>
-                    {copiedId === request.id ? <><Check size={15} aria-hidden="true" /> Copied</> : <><Copy size={15} aria-hidden="true" /> Copy link</>}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
       {showDisclaimer && (
         <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDisclaimer(false); }}>
           <section className="disclaimer-dialog" role="dialog" aria-modal="true" aria-labelledby="capture-disclaimer-title" aria-describedby="capture-disclaimer-copy">
@@ -253,7 +180,7 @@ const Home: React.FC = () => {
             <span className="section-kicker">BEFORE YOU CONTINUE</span>
             <h2 id="capture-disclaimer-title">A note about capture details</h2>
             <p id="capture-disclaimer-copy">
-              Capture uses browser and camera checks to flag unusual inputs. Links work only on Android Chrome 120+ and iPhone/iPad Safari 16+. Advanced Neubofy spoofing protection is coming soon.
+              Capture requires official Google Chrome 130+ on Android and a hardware-backed Google Android Key Attestation reporting a locked bootloader and Verified Boot. Browser and camera checks are supplemental signals; no website can reliably detect every root method or runtime compromise.
             </p>
             <div className="dialog-actions">
               <button className="btn btn-secondary" type="button" onClick={() => setShowDisclaimer(false)} disabled={isCreating}>Go back</button>
@@ -294,9 +221,9 @@ const Home: React.FC = () => {
               </button>
             </div>
             <p id="capture-link-instructions" className="capture-link-instructions">
-              Send this link to the person taking the photo. They need Android Chrome 120+ or iPhone/iPad Safari 16+; desktop and other browsers are blocked. They take the photo and share the encrypted file with you.
+              Send this link to the person taking the photo. They need an unrooted Android phone with a locked bootloader, verified stock firmware and the latest official Google Chrome 130+; desktop, iOS and other browsers are blocked. They take the photo and share the encrypted file with you.
             </p>
-            <p className="capture-link-compatibility">Advanced Neubofy spoofing protection is coming soon. Current browser checks can flag unusual signals but cannot certify the camera source.</p>
+            <p className="capture-link-compatibility">Capture checks hardware-backed Verified Boot, while browser and camera pixel checks remain additional signals and cannot guarantee the absence of every runtime exploit.</p>
             <div className="dialog-actions">
               <button className="btn btn-primary" type="button" onClick={() => { setCreatedLink(null); setLinkCopied(false); }}>
                 Done

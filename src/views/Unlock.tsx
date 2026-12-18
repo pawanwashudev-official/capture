@@ -1,60 +1,75 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, AlertCircle, Download, MapPin, ShieldCheck, FileJson } from 'lucide-react';
-import { decryptImage, type DecryptedCapture } from '../utils/crypto';
-import { createImageFilename } from '../utils/capture';
+import { Upload, AlertCircle, Download, MapPin, ShieldCheck, FileJson, ShieldAlert } from 'lucide-react';
+import { decryptImage, extractRecipientPublicKey, type DecryptedCapture } from '../utils/crypto';
+import { createImageFilename, createRequestConfirmationId } from '../utils/capture';
 import { getAllRequests } from '../utils/db';
 
-interface RequestItem {
-  id: string;
-  publicKey: string;
-  secretKey: string;
-  createdAt: number;
-}
+interface RequestItem { id: string; publicKey: string; secretKey: string; createdAt: number; }
+type VerificationTier = 'Hardware & Server Verified' | 'Signals Flagged' | 'Legacy / Unattested';
 
 const Unlock: React.FC = () => {
   const [requests, setRequests] = useState<RequestItem[]>([]);
-  const [selectedRequestId, setSelectedRequestId] = useState('');
+  const [matchedRequest, setMatchedRequest] = useState<RequestItem | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [decrypted, setDecrypted] = useState<DecryptedCapture | null>(null);
+  const [tier, setTier] = useState<VerificationTier | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDecrypting, setIsDecrypting] = useState(false);
 
   useEffect(() => {
-    getAllRequests()
-      .then((data) => {
-        setRequests(data);
-        if (data.length > 0) setSelectedRequestId(data[0].id);
-      })
-      .catch(() => setError('Could not load saved request keys.'));
+    getAllRequests().then(setRequests).catch(() => setError('Could not load locally saved request keys.'));
   }, []);
-
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
     setError(null);
     setDecrypted(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setMatchedRequest(null);
+    setTier(null);
     setPreviewUrl(null);
-
-    const selectedRequest = requests.find((request) => request.id === selectedRequestId);
-    if (!selectedRequest) {
-      setError('Select the request that was used to create this capture file.');
-      return;
-    }
-
     setIsDecrypting(true);
     try {
-      const buffer = await file.arrayBuffer();
-      const result = await decryptImage(new Uint8Array(buffer), selectedRequest.secretKey);
+      if (file.size < 104 || file.size > 100 * 1024 * 1024) throw new Error('The selected file is empty or exceeds the 100 MB file limit.');
+      const packagedData = new Uint8Array(await file.arrayBuffer());
+      const recipientPublicKey = extractRecipientPublicKey(packagedData);
+      if (!recipientPublicKey) {
+        setTier('Legacy / Unattested');
+        throw new Error('Legacy or unsupported file format. CAPTURE1 and CAPTURE2 files are no longer accepted. Ask the sender to create a new CAPTURE3 file with hardware attestation.');
+      }
+      const matching = requests.find((request) => request.publicKey === recipientPublicKey);
+      if (!matching) {
+        throw new Error('No matching local request key was found for this CAPTURE3 file. Restore the original request-key backup on this browser, then select the file again.');
+      }
+      const result = await decryptImage(packagedData, matching.secretKey);
+      const requestIdMatches = result.metadata.requestId === await createRequestConfirmationId(matching.publicKey);
+      const locationPassed = Number.isFinite(result.metadata.location.accuracyMeters) &&
+        result.metadata.location.accuracyMeters > 0 && result.metadata.location.accuracyMeters <= 100;
+      const receipt = result.serverReceipt.payload;
+      const hardwarePassed = receipt.hardwareAttested === true && receipt.deviceLocked === true &&
+        receipt.verifiedBoot === 'Verified' && receipt.browserHeadersMatched === true;
+      const checks = result.metadata.integrityChecks;
+      const integrityPassed = Boolean(checks &&
+        checks.browserIdentityMatched && checks.mobilePlatform &&
+        !checks.webdriverDetected && checks.automationSignals.length === 0 &&
+        checks.cameraStreamLive && checks.cameraFrameAdvanced &&
+        !checks.cameraLabelFlagged && checks.pageVisible &&
+        checks.locationFresh && checks.locationValid);
+      const pixelsPassed = Boolean(result.metadata.pixelEvidence?.burstPassed &&
+        result.metadata.pixelEvidence?.probeResponded &&
+        checks?.pixelBurstPassed && checks?.pixelProbeResponded);
+      const allPassed = result.receiptVerified && result.imageHashVerified &&
+        requestIdMatches && locationPassed && hardwarePassed && integrityPassed && pixelsPassed;
+      setTier(allPassed ? 'Hardware & Server Verified' : 'Signals Flagged');
+      setMatchedRequest(matching);
       setDecrypted(result);
       setPreviewUrl(URL.createObjectURL(result.image));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not decrypt this file. Check the selected request key.');
+      setError(err instanceof Error ? err.message : 'Could not open this CAPTURE3 file.');
     } finally {
       setIsDecrypting(false);
       event.target.value = '';
@@ -62,20 +77,21 @@ const Unlock: React.FC = () => {
   };
 
   const downloadImage = () => {
-    if (!previewUrl || !decrypted) return;
+    if (!previewUrl || !decrypted || !matchedRequest) return;
     const link = document.createElement('a');
     link.href = previewUrl;
-    link.download = createImageFilename(decrypted.metadata, selectedRequestId);
+    link.download = createImageFilename(decrypted.metadata, matchedRequest.id);
     link.click();
   };
-
   const downloadReport = () => {
-    if (!decrypted?.metadata) return;
+    if (!decrypted || !tier) return;
     const report = {
-      reportType: 'Capture metadata report',
+      reportType: 'CAPTURE3 hardware and server verification report',
       reportGeneratedAt: new Date().toISOString(),
-      packageFormatVersion: decrypted.formatVersion,
-      metadataIntegrity: decrypted.metadataIntegrity,
+      packageFormatVersion: 3,
+      verificationTier: tier,
+      matchedRequestName: matchedRequest?.id ?? null,
+      serverReceipt: decrypted.serverReceipt,
       metadata: decrypted.metadata,
     };
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
@@ -83,12 +99,15 @@ const Unlock: React.FC = () => {
     const link = document.createElement('a');
     link.href = url;
     const stamp = new Date(decrypted.metadata.capturedAt).toISOString().replace(/[:.]/g, '-');
-    link.download = `Capture_metadata_${stamp}_${decrypted.metadata.captureId.slice(0, 8)}.json`;
+    link.download = `Capture_verification_${stamp}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const metadata = decrypted?.metadata;
+  const receipt = decrypted?.serverReceipt.payload;
+  const checks = metadata?.integrityChecks;
+  const pixelEvidence = metadata?.pixelEvidence;
   const mapsUrl = metadata
     ? `https://www.google.com/maps?q=${metadata.location.latitude},${metadata.location.longitude}`
     : null;
@@ -96,214 +115,137 @@ const Unlock: React.FC = () => {
   return (
     <div className="unlock-view">
       <div className="card">
-        <h2>Decrypt a Capture file</h2>
+        <h2>Unlock a Capture file</h2>
         <p style={{ color: 'var(--text-light)', marginBottom: '1.5rem' }}>
-          Select the request key and open the encrypted <b>.capture</b> file. Newer files include an encrypted capture report.
+          Choose a CAPTURE3 file. Capture automatically finds the matching request key stored in this browser. Photos are decrypted locally.
         </p>
-
-        {requests.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '1rem' }}>
-            <p>You haven't created any requests on this browser yet. Restore your request-key backup or create the request on this device.</p>
-            <button className="btn btn-primary" onClick={() => { window.location.hash = '#/'; }}>Go to requests</button>
-          </div>
-        ) : (
-          <>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600 }}>1. Select request</label>
-            <select
-              value={selectedRequestId}
-              onChange={(event) => setSelectedRequestId(event.target.value)}
-              style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '1.5rem' }}
-            >
-              {requests.map((request) => <option key={request.id} value={request.id}>{request.id}</option>)}
-            </select>
-
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600 }}>2. Choose .capture file</label>
-            <div className="unlock-dropzone" style={{ position: 'relative' }}>
-              <input
-                type="file"
-                accept=".capture,application/octet-stream"
-                onChange={handleFileChange}
-                disabled={isDecrypting}
-                style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', zIndex: 2 }}
-              />
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ background: 'var(--primary-light)', padding: '1rem', borderRadius: '50%', color: 'var(--primary)' }}>
-                  <Upload size={32} />
-                </div>
-                <div>
-                  <h4 style={{ margin: '0 0 0.25rem 0' }}>{isDecrypting ? 'Decrypting and checking integrity…' : 'Choose encrypted file'}</h4>
-                  <p style={{ margin: 0, fontSize: '0.85rem' }}>The image and metadata remain encrypted until decrypted here.</p>
-                </div>
-              </div>
+        <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 650 }}>Choose encrypted CAPTURE3 file</label>
+        <div className="unlock-dropzone" style={{ position: 'relative' }}>
+          <input type="file" accept=".capture,application/octet-stream" onChange={handleFileChange}
+            disabled={isDecrypting || requests.length === 0}
+            style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', zIndex: 2 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ background: 'var(--primary-light)', padding: '1rem', borderRadius: '50%', color: 'var(--primary)' }}>
+              <Upload size={32} />
             </div>
-          </>
-        )}
+            <div>
+              <h4 style={{ margin: '0 0 0.25rem' }}>{isDecrypting ? 'Decrypting and verifying…' : 'Choose encrypted file'}</h4>
+              <p style={{ margin: 0, fontSize: '.85rem' }}>Automatic request-key lookup · Ed25519 receipt verification</p>
+            </div>
+          </div>
+        </div>
+        {requests.length === 0 && <p className="unlock-key-help">No request keys are saved in this browser. Restore your request-key backup in Settings before unlocking.</p>}
+        {requests.length > 0 && <p className="unlock-key-help">{requests.length} local request {requests.length === 1 ? 'key is' : 'keys are'} available for automatic matching.</p>}
       </div>
 
       {error && (
-        <div className="card" role="alert" style={{ background: '#fef2f2', border: '1px solid #fee2e2', color: '#991b1b', display: 'flex', gap: '0.75rem' }}>
-          <AlertCircle size={20} />
-          <p style={{ margin: 0, color: 'inherit' }}>{error}</p>
+        <div className="card unlock-error" role="alert">
+          <AlertCircle size={20} /><p>{error}</p>
+          {tier === 'Legacy / Unattested' && <strong className="unlock-tier-legacy">Legacy / Unattested</strong>}
         </div>
       )}
 
-      {previewUrl && decrypted && (
+      {previewUrl && decrypted && metadata && tier && (
         <section className="unlock-result-card">
           <div className="unlock-result-heading">
-            <div>
-              <span className="capture-eligibility-kicker">FILE OPENED</span>
-              <h2>Capture verification</h2>
-              <p>Review the photo and the checks included in its encrypted package.</p>
-            </div>
-            <span className={`unlock-integrity-pill ${decrypted.metadataIntegrity === 'verified' ? 'is-verified' : 'is-limited'}`}>
-              <ShieldCheck size={16} /> {decrypted.metadataIntegrity === 'verified' ? 'Verified' : 'Limited'}
+            <div><span className="capture-eligibility-kicker">CAPTURE3 FILE OPENED</span><h2>Verification result</h2>
+              <p>Request key matched automatically: <strong>{matchedRequest?.id}</strong></p></div>
+            <span className={`unlock-integrity-pill ${tier === 'Hardware & Server Verified' ? 'is-verified' : 'is-limited'}`}>
+              {tier === 'Hardware & Server Verified' ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />} {tier}
             </span>
           </div>
-
           <div className="unlock-photo-panel">
             <img src={previewUrl} alt="Decrypted capture" />
-            <button className="btn btn-primary unlock-download-button" onClick={downloadImage}>
-              <Download size={17} /> Download photo
-            </button>
+            <button className="btn btn-primary unlock-download-button" onClick={downloadImage}><Download size={17} /> Download photo</button>
           </div>
-
-          <div className={`unlock-verification-card ${decrypted.metadataIntegrity === 'verified' ? 'is-verified' : 'is-limited'}`}>
-            <div className="unlock-verification-icon"><ShieldCheck size={21} /></div>
+          <div className={`unlock-verification-card ${tier === 'Hardware & Server Verified' ? 'is-verified' : 'is-limited'}`}>
+            <div className="unlock-verification-icon">{tier === 'Hardware & Server Verified' ? <ShieldCheck size={21} /> : <ShieldAlert size={21} />}</div>
             <div>
-              <strong>{decrypted.metadataIntegrity === 'verified' ? 'File integrity confirmed' :
-                decrypted.metadataIntegrity === 'legacy' ? 'Older capture file opened' : 'Verification details unavailable'}</strong>
-              <p>{decrypted.metadataIntegrity === 'verified'
-                ? 'The encrypted package authenticated successfully and the photo hash matches its report. This confirms the file has not changed since encryption; it does not prove the original camera source.'
-                : decrypted.metadataIntegrity === 'legacy'
-                  ? 'The photo decrypted successfully, but this older file does not contain an embedded capture report.'
-                  : 'The photo was opened, but this package does not provide a complete integrity report.'}</p>
+              <strong>{tier}</strong>
+              <p>{tier === 'Hardware & Server Verified'
+                ? 'The server receipt signature and ciphertext hash match. The attestation chain is rooted in Google, the device reports a locked bootloader and Verified Boot, and the available capture signals passed.'
+                : 'The encrypted photo opened and the server receipt is cryptographically valid, but one or more request, GPS, pixel or browser signals did not pass. Review Advanced Details before relying on this file.'}</p>
             </div>
           </div>
-
-          {metadata ? (
-            <>
-              <div className="unlock-quick-facts">
-                <div><span>CAPTURED</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
-                <div><span>PHOTO</span><strong>{metadata.image.width} × {metadata.image.height}</strong></div>
-                <div><span>LOCATION ACCURACY</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
-                <div><span>REPORT CHECKS</span><strong>{metadata.integrityChecks ? [
-                  metadata.integrityChecks.browserIdentityMatched, metadata.integrityChecks.mobilePlatform,
-                  metadata.integrityChecks.cameraStreamLive, metadata.integrityChecks.cameraFrameAdvanced,
-                  metadata.integrityChecks.pageVisible, metadata.integrityChecks.locationFresh,
-                  metadata.integrityChecks.locationValid, !metadata.integrityChecks.webdriverDetected,
-                  !metadata.integrityChecks.cameraLabelFlagged,
-                ].filter(Boolean).length + ' / 9 passed' : 'Not available'}</strong></div>
-              </div>
-
-              <div className="unlock-report-actions">
-                <div><strong>Capture report</strong><p>Technical details are available if you need to inspect them.</p></div>
-                <button className="btn btn-outline" onClick={downloadReport}><FileJson size={16} /> Export JSON</button>
-              </div>
-              <p className="unlock-report-warning">The JSON report is unencrypted and includes exact location and device details. Share it only with trusted people.</p>
-
-              <details className="unlock-advanced">
-                <summary><span>Advanced details</span><small>Device, camera, location and verification data</small></summary>
-                <div className="unlock-advanced-content">
-                  <section>
-                    <h3>Capture</h3>
-                    <dl>
-                      <div><dt>Capture time</dt><dd>{new Date(metadata.capturedAt).toLocaleString()}</dd></div>
-                      <div><dt>Timezone</dt><dd>{metadata.timezone}</dd></div>
-                      <div><dt>Capture ID</dt><dd>{metadata.captureId}</dd></div>
-                      <div><dt>Request ID</dt><dd>{metadata.requestId}</dd></div>
-                    </dl>
-                  </section>
-                  <section>
-                    <h3>Device and browser</h3>
-                    <dl>
-                      <div><dt>Model</dt><dd>{metadata.device.model ?? 'Not exposed by browser'}</dd></div>
-                      <div><dt>Platform</dt><dd>{metadata.browser.platform} {metadata.device.platformVersion ?? ''}</dd></div>
-                      <div><dt>Architecture</dt><dd>{metadata.device.architecture ?? 'Not exposed'}</dd></div>
-                      <div><dt>Browser</dt><dd>{metadata.browser.name} {metadata.browser.version ?? ''} · {metadata.browser.vendor}</dd></div>
-                      <div><dt>Language</dt><dd>{metadata.browser.language} · {metadata.browser.languages.join(', ') || 'Unavailable'}</dd></div>
-                      <div><dt>Screen</dt><dd>{metadata.device.screen.width} × {metadata.device.screen.height} · DPR {metadata.device.screen.pixelRatio} · {metadata.device.screen.colorDepth}-bit</dd></div>
-                      <div><dt>Orientation</dt><dd>{metadata.device.screen.orientationType ?? 'Unavailable'} ({metadata.device.screen.orientationAngle ?? 'N/A'}°)</dd></div>
-                      <div><dt>CPU / memory</dt><dd>{metadata.device.hardwareConcurrency ?? 'Unavailable'} threads · {metadata.device.deviceMemoryGb ? metadata.device.deviceMemoryGb + ' GB' : 'Unavailable'}</dd></div>
-                      <div><dt>User agent</dt><dd>{metadata.browser.userAgent}</dd></div>
-                    </dl>
-                    <details className="unlock-raw-details"><summary>Browser capability data</summary><pre>{JSON.stringify(metadata.browser.userAgentHints, null, 2)}</pre></details>
-                  </section>
-                  <section>
-                    <h3>Camera</h3>
-                    <dl>
-                      <div><dt>Camera</dt><dd>{metadata.camera.label ?? 'Not exposed by browser'}</dd></div>
-                      <div><dt>Facing mode</dt><dd>{metadata.camera.facingMode ?? 'Not exposed'}</dd></div>
-                      <div><dt>Resolution</dt><dd>{metadata.camera.width ?? metadata.image.width} × {metadata.camera.height ?? metadata.image.height}</dd></div>
-                      <div><dt>Frame rate</dt><dd>{metadata.camera.frameRate ? metadata.camera.frameRate + ' FPS' : 'Unavailable'}</dd></div>
-                      <div><dt>Camera ID hash</dt><dd>{metadata.camera.deviceIdSha256 ?? 'Unavailable'}</dd></div>
-                      <div><dt>Torch / zoom</dt><dd>{metadata.camera.torchAvailable ? 'Torch available' : 'Torch not reported'} · {metadata.camera.zoomRange ? metadata.camera.zoomRange.min + '–' + metadata.camera.zoomRange.max + '× zoom' : 'Zoom unavailable'}</dd></div>
-                      <div><dt>Focus / exposure</dt><dd>{metadata.camera.focusMode ?? 'Not exposed'} · {metadata.camera.exposureMode ?? 'Not exposed'} · {metadata.camera.exposureCompensation ?? 'N/A'}</dd></div>
-                    </dl>
-                  </section>
-                  <section>
-                    <h3>Location</h3>
-                    <dl>
-                      <div><dt>Latitude</dt><dd>{metadata.location.latitude}</dd></div>
-                      <div><dt>Longitude</dt><dd>{metadata.location.longitude}</dd></div>
-                      <div><dt>Reported accuracy</dt><dd>±{metadata.location.accuracyMeters} m</dd></div>
-                      <div><dt>Location time</dt><dd>{new Date(metadata.location.acquiredAt).toLocaleString()}</dd></div>
-                      <div><dt>Altitude</dt><dd>{metadata.location.altitudeMeters ?? 'Unavailable'} m · accuracy {metadata.location.altitudeAccuracyMeters ?? 'Unavailable'}</dd></div>
-                      <div><dt>Movement</dt><dd>Heading {metadata.location.headingDegrees ?? 'Unavailable'} · speed {metadata.location.speedMetersPerSecond ?? 'Unavailable'} m/s</dd></div>
-                    </dl>
-                    {mapsUrl && <a className="unlock-map-link" href={mapsUrl} target="_blank" rel="noreferrer"><MapPin size={15} /> Open coordinates in maps</a>}
-                  </section>
-                  {metadata.session && (
-                    <section>
-                      <h3>Capture session</h3>
-                      <dl>
-                        <div><dt>Receiver page opened</dt><dd>{new Date(metadata.session.pageOpenedAt).toLocaleString()}</dd></div>
-                        <div><dt>Page to photo</dt><dd>{(metadata.session.pageToCaptureMs / 1000).toFixed(1)} seconds</dd></div>
-                        <div><dt>Camera ready to photo</dt><dd>{metadata.session.cameraReadyToCaptureMs === null ? 'Unavailable' : (metadata.session.cameraReadyToCaptureMs / 1000).toFixed(1) + ' seconds'}</dd></div>
-                        <div><dt>Permission wait</dt><dd>Camera {(metadata.session.cameraPermissionDurationMs / 1000).toFixed(1)} s · Location {(metadata.session.locationPermissionDurationMs / 1000).toFixed(1)} s</dd></div>
-                        <div><dt>Attempts</dt><dd>{metadata.session.permissionAttempts} permission · {metadata.session.captureAttempts} photo · {metadata.session.retakeCount} retake · {metadata.session.cameraSwitchCount} lens switch</dd></div>
-                      </dl>
-                    </section>
-                  )}
-                  {metadata.integrityChecks && (
-                    <section>
-                      <h3>Verification checks</h3>
-                      <dl>
-                        <div><dt>Supported browser</dt><dd>{metadata.integrityChecks.browserIdentityMatched ? 'Passed' : 'Not verified'}</dd></div>
-                        <div><dt>Mobile device</dt><dd>{metadata.integrityChecks.mobilePlatform ? 'Passed' : 'Not verified'}</dd></div>
-                        <div><dt>Live camera and advancing frames</dt><dd>{metadata.integrityChecks.cameraStreamLive && metadata.integrityChecks.cameraFrameAdvanced ? 'Passed' : 'Not verified'}</dd></div>
-                        <div><dt>Page visible and location fresh</dt><dd>{metadata.integrityChecks.pageVisible && metadata.integrityChecks.locationFresh ? 'Passed' : 'Not verified'}</dd></div>
-                        <div><dt>Virtual camera / WebDriver</dt><dd>{metadata.integrityChecks.cameraLabelFlagged ? 'Flagged' : 'Not flagged'} · {metadata.integrityChecks.webdriverDetected ? 'Detected' : 'Not detected'}</dd></div>
-                        <div><dt>Automation signals</dt><dd>{metadata.integrityChecks.automationSignals.join(', ') || 'None reported'}</dd></div>
-                      </dl>
-                      <p className="unlock-caveat">These are browser-reported signals, not device attestation. An altered device or injected feed may evade them.</p>
-                    </section>
-                  )}
-                  <section>
-                    <h3>Image and integrity</h3>
-                    <dl>
-                      <div><dt>Format</dt><dd>{metadata.image.mimeType}</dd></div>
-                      <div><dt>Dimensions</dt><dd>{metadata.image.width} × {metadata.image.height}</dd></div>
-                      <div><dt>Image size</dt><dd>{(metadata.image.sizeBytes / 1024).toFixed(1)} KB</dd></div>
-                      <div><dt>SHA-256</dt><dd>{metadata.image.sha256}</dd></div>
-                    </dl>
-                  </section>
-                  <section className="unlock-limitations">
-                    <h3>Known limitations</h3>
-                    {metadata.limitations.map((item) => <p key={item}>{item}</p>)}
-                  </section>
-                </div>
-              </details>
-            </>
-          ) : (
-            <div className="unlock-legacy-note">
-              <strong>Capture report unavailable</strong>
-              <p>This older file was created before embedded capture reports were added.</p>
+          <div className="unlock-quick-facts">
+            <div><span>CAPTURED</span><strong>{new Date(metadata.capturedAt).toLocaleString()}</strong></div>
+            <div><span>MATCHED REQUEST</span><strong>{matchedRequest?.id ?? 'Not matched'}</strong></div>
+            <div><span>GPS ACCURACY</span><strong>±{Math.round(metadata.location.accuracyMeters)} m</strong></div>
+            <div><span>IP GEO DISTANCE</span><strong>{receipt?.ipGeoDistanceKm.toFixed(2) ?? '—'} km</strong></div>
+          </div>
+          <div className="unlock-report-actions">
+            <div><strong>Verification report</strong><p>Export the signed receipt and capture signals as JSON.</p></div>
+            <button className="btn btn-outline" onClick={downloadReport}><FileJson size={16} /> Export JSON</button>
+          </div>
+          <p className="unlock-report-warning">The exported report is unencrypted and contains exact GPS coordinates and device details. Share it only with trusted people.</p>
+          <details className="unlock-advanced" open={tier !== 'Hardware & Server Verified'}>
+            <summary><span>Advanced details</span><small>Server attestation, location, camera and pixel tests</small></summary>
+            <div className="unlock-advanced-content">
+              <section>
+                <h3>Server receipt</h3>
+                <dl>
+                  <div><dt>Signature</dt><dd>Ed25519 · {decrypted.receiptVerified ? 'Valid' : 'Invalid'}</dd></div>
+                  <div><dt>Ciphertext SHA-256</dt><dd>{receipt?.ciphertextSha256}</dd></div>
+                  <div><dt>Server captured at</dt><dd>{receipt?.serverCapturedAt ? new Date(receipt.serverCapturedAt).toLocaleString() : 'Unavailable'}</dd></div>
+                  <div><dt>Hardware attested</dt><dd>{receipt?.hardwareAttested ? 'Yes' : 'No'}</dd></div>
+                  <div><dt>Bootloader locked</dt><dd>{receipt?.deviceLocked ? 'Yes' : 'No'}</dd></div>
+                  <div><dt>Verified Boot</dt><dd>{receipt?.verifiedBoot ?? 'Unknown'}</dd></div>
+                  <div><dt>Browser headers matched</dt><dd>{receipt?.browserHeadersMatched ? 'Yes' : 'No'}</dd></div>
+                  <div><dt>IP to GPS distance</dt><dd>{receipt?.ipGeoDistanceKm.toFixed(2) ?? '—'} km</dd></div>
+                  <div><dt>Request confirmation ID</dt><dd>{receipt?.requestId}</dd></div>
+                  <div><dt>Metadata request ID</dt><dd>{metadata.requestId} · {metadata.requestId === receipt?.requestId ? 'Matches receipt' : 'DOES NOT MATCH RECEIPT'}</dd></div>
+                </dl>
+              </section>
+              <section>
+                <h3>Pixel and camera checks</h3>
+                <dl>
+                  <div><dt>Four-frame burst</dt><dd>{pixelEvidence?.burstPassed && checks?.pixelBurstPassed ? 'Passed' : 'Flagged / unavailable'}</dd></div>
+                  <div><dt>Mean pixel variance</dt><dd>{pixelEvidence?.frameVariance.toFixed(3) ?? 'Unavailable'}</dd></div>
+                  <div><dt>Server-selected probe</dt><dd>{pixelEvidence?.probeType ?? 'Unavailable'}</dd></div>
+                  <div><dt>Probe pixel response</dt><dd>{pixelEvidence?.probeResponded && checks?.pixelProbeResponded ? 'Passed' : 'Flagged / unavailable'}</dd></div>
+                  <div><dt>Live camera stream</dt><dd>{checks?.cameraStreamLive ? 'Passed' : 'Flagged'}</dd></div>
+                  <div><dt>Advancing camera frames</dt><dd>{checks?.cameraFrameAdvanced ? 'Passed' : 'Flagged'}</dd></div>
+                  <div><dt>Virtual camera label</dt><dd>{checks?.cameraLabelFlagged ? 'Flagged' : 'Not flagged'}</dd></div>
+                </dl>
+              </section>
+              <section>
+                <h3>Browser and device</h3>
+                <dl>
+                  <div><dt>Browser</dt><dd>{metadata.browser.name} {metadata.browser.version ?? ''}</dd></div>
+                  <div><dt>Platform</dt><dd>{metadata.browser.platform} · {metadata.device.platformVersion ?? 'version not exposed'}</dd></div>
+                  <div><dt>Model</dt><dd>{metadata.device.model ?? 'Not exposed'}</dd></div>
+                  <div><dt>Browser identity</dt><dd>{checks?.browserIdentityMatched ? 'Passed' : 'Flagged'}</dd></div>
+                  <div><dt>Mobile platform</dt><dd>{checks?.mobilePlatform ? 'Passed' : 'Flagged'}</dd></div>
+                  <div><dt>WebDriver</dt><dd>{checks?.webdriverDetected ? 'Detected' : 'Not detected'}</dd></div>
+                  <div><dt>Automation markers</dt><dd>{checks?.automationSignals.join(', ') || 'None reported'}</dd></div>
+                </dl>
+              </section>
+              <section>
+                <h3>Location</h3>
+                <dl>
+                  <div><dt>Latitude / longitude</dt><dd>{metadata.location.latitude}, {metadata.location.longitude}</dd></div>
+                  <div><dt>GPS accuracy</dt><dd>±{metadata.location.accuracyMeters} m · {metadata.location.accuracyMeters <= 100 ? 'Within limit' : 'Exceeds 100 m'}</dd></div>
+                  <div><dt>Location time</dt><dd>{new Date(metadata.location.acquiredAt).toLocaleString()}</dd></div>
+                  <div><dt>Fresh location</dt><dd>{checks?.locationFresh ? 'Passed' : 'Flagged'}</dd></div>
+                  <div><dt>Valid location</dt><dd>{checks?.locationValid ? 'Passed' : 'Flagged'}</dd></div>
+                </dl>
+                {mapsUrl && <a className="unlock-map-link" href={mapsUrl} target="_blank" rel="noreferrer"><MapPin size={15} /> Open coordinates in maps</a>}
+              </section>
+              <section>
+                <h3>Image integrity</h3>
+                <dl>
+                  <div><dt>Encrypted package</dt><dd>CAPTURE3</dd></div>
+                  <div><dt>Server receipt and ciphertext hash</dt><dd>{decrypted.receiptVerified ? 'Verified' : 'Failed'}</dd></div>
+                  <div><dt>Decrypted image SHA-256</dt><dd>{metadata.image.sha256}</dd></div>
+                  <div><dt>Image size</dt><dd>{(metadata.image.sizeBytes / 1024).toFixed(1)} KB</dd></div>
+                  <div><dt>Dimensions</dt><dd>{metadata.image.width} × {metadata.image.height}</dd></div>
+                </dl>
+              </section>
             </div>
-          )}
+          </details>
         </section>
       )}
     </div>
   );
 };
-
 export default Unlock;

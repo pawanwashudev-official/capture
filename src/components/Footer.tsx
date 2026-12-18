@@ -14,13 +14,13 @@ const Footer = () => (
           Open-source code <ArrowUpRight size={14} aria-hidden="true" />
         </a>
         <p className="footer-privacy-note">
-          Photos and capture details are processed and encrypted on your device. Neubofy does not receive or store captures.
+          Photo bytes are encrypted on your device and are never uploaded. The receipt service receives only the ciphertext hash, hardware attestation and GPS data.
         </p>
       </section>
 
       <section className="footer-contact" aria-labelledby="footer-contact-title">
         <h2 id="footer-contact-title">Product support</h2>
-        <a href="mailto:support@nebofy.in"><Mail size={16} aria-hidden="true" /> support@nebofy.in</a>
+        <a href="mailto:support@neubofy.in"><Mail size={16} aria-hidden="true" /> support@neubofy.in</a>
         <a href="https://neubofy.in" target="_blank" rel="noopener noreferrer">neubofy.in <ArrowUpRight size={13} aria-hidden="true" /></a>
         <div className="footer-social-links" aria-label="Neubofy social channels">
           <a href="https://instagram.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Instagram" title="Instagram">
