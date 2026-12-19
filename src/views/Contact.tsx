@@ -1,6 +1,6 @@
 import {
-  ArrowUpRight, BriefcaseBusiness, CalendarDays,
-  Mail, MessageCircle, Newspaper, Scale, ShieldAlert, UserRound
+  ArrowUpRight, AtSign, BriefcaseBusiness, CalendarDays, Camera, Code2,
+  Globe, Mail, MessageCircle, Newspaper, Scale, ShieldAlert, UserRound, Users
 } from 'lucide-react';
 
 const primaryContacts = [
@@ -18,12 +18,11 @@ const specialistContacts = [
 ];
 
 const socialLinks = [
-  { label: 'Website', detail: 'neubofy.in', url: 'https://neubofy.in', mark: 'N' },
-  { label: 'GitHub', detail: 'github.com/neubofy', url: 'https://github.com/neubofy', mark: 'GH' },
-  { label: 'Instagram', detail: '@neubofy', url: 'https://instagram.com/neubofy', mark: 'IG' },
-  { label: 'Facebook', detail: '@neubofy', url: 'https://facebook.com/neubofy', mark: 'f' },
-  { label: 'X', detail: '@neubofy', url: 'https://x.com/neubofy', mark: 'X' },
-  { label: 'Telegram', detail: 't.me/neubofy', url: 'https://t.me/neubofy', mark: 'TG' },
+  { label: 'Website', detail: 'neubofy.in', url: 'https://neubofy.in', Icon: Globe },
+  { label: 'GitHub', detail: 'github.com/neubofy', url: 'https://github.com/neubofy', Icon: Code2 },
+  { label: 'Instagram', detail: '@neubofy', url: 'https://instagram.com/neubofy', Icon: Camera },
+  { label: 'Facebook', detail: '@neubofy', url: 'https://facebook.com/neubofy', Icon: Users },
+  { label: 'X', detail: '@neubofy', url: 'https://x.com/neubofy', Icon: AtSign },
 ];
 
 const Contact = () => (
@@ -103,9 +102,9 @@ const Contact = () => (
         <h2>Neubofy online</h2>
       </div>
       <div className="contact-social-grid">
-        {socialLinks.map(({ label, detail, url, mark }) => (
+        {socialLinks.map(({ label, detail, url, Icon }) => (
           <a href={url} target="_blank" rel="noopener noreferrer" key={url}>
-            <span className="contact-social-mark" aria-hidden="true">{mark}</span>
+            <span className="contact-social-mark" aria-hidden="true"><Icon size={17} strokeWidth={1.9} /></span>
             <span><strong>{label}</strong><small>{detail}</small></span>
             <ArrowUpRight size={14} />
           </a>
