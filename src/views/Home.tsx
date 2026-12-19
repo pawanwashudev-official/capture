@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Link2, LockKeyhole, Plus, ShieldAlert } from 'lucide-react';
 import { generateKeyPair } from '../utils/crypto';
 import { createRequestConfirmationId } from '../utils/capture';
@@ -30,8 +31,11 @@ const Home: React.FC = () => {
   const [createdLink, setCreatedLink] = useState<{ name: string; link: string; confirmationId: string } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  const getCaptureLink = (publicKey: string) =>
-    window.location.origin + window.location.pathname + '#/capture?k=' + encodeURIComponent(publicKey);
+  const getCaptureLink = (publicKey: string) => {
+    const url = new URL('/capture/', window.location.origin);
+    url.searchParams.set('k', publicKey);
+    return url.toString();
+  };
 
   const createStoredRequest = async (rawName: string) => {
     const name = typeof rawName === 'string' ? rawName.trim() : '';
@@ -142,7 +146,7 @@ const Home: React.FC = () => {
             <span><ShieldAlert size={16} aria-hidden="true" /> Zero server photo storage</span>
             <span><LockKeyhole size={16} aria-hidden="true" /> Private keys stay in this browser</span>
           </div>
-          <nav className="home-info-links" aria-label="Learn about Capture"><a href="#/use-cases">See real-world use cases</a><span aria-hidden="true">·</span><a href="#/about">How it works</a></nav>
+          <nav className="home-info-links" aria-label="Learn about Capture"><Link to="/use-cases/">See real-world use cases</Link><span aria-hidden="true">·</span><Link to="/about/">How it works</Link></nav>
         </div>
 
         <aside className="creation-panel" aria-labelledby="create-request-title">

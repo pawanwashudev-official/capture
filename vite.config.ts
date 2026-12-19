@@ -2,10 +2,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const isSsrBuild = process.env.BUILD_SSR === '1';
+
 export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      disable: isSsrBuild,
       registerType: 'autoUpdate',
       injectRegister: null,
       includeAssets: ['favicon.svg', 'icons/capture-192.png', 'icons/capture-512.png'],
@@ -16,7 +19,7 @@ export default defineConfig({
         theme_color: '#08090B',
         background_color: '#08090B',
         display: 'standalone',
-        start_url: '/#/',
+        start_url: '/',
         scope: '/',
         icons: [
           { src: '/icons/capture-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

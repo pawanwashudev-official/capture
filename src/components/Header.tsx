@@ -3,9 +3,9 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { Home, Link2, Unlock, Settings, Menu, X } from 'lucide-react';
 const navigation = [
   { to: '/', label: 'New Request', Icon: Home, end: true },
-  { to: '/requests', label: 'Requests', Icon: Link2, end: false },
-  { to: '/unlock', label: 'Unlock', Icon: Unlock, end: false },
-  { to: '/settings', label: 'Settings', Icon: Settings, end: false },
+  { to: '/requests/', label: 'Requests', Icon: Link2, end: false },
+  { to: '/unlock/', label: 'Unlock', Icon: Unlock, end: false },
+  { to: '/settings/', label: 'Settings', Icon: Settings, end: false },
 ];
 const Header = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -36,7 +36,7 @@ const Header = () => {
     </div>
     {menuOpen && <div className="mobile-menu-backdrop" role="presentation" onClick={() => setMenuOpen(false)}>
       <nav className="mobile-nav-drawer" id="mobile-navigation" aria-label="Mobile navigation" onClick={event => event.stopPropagation()}>
-        <span className="mobile-nav-heading">MENU</span>{renderLinks(() => setMenuOpen(false))}<div className="mobile-nav-secondary"><NavLink to="/use-cases" onClick={() => setMenuOpen(false)}>Use Cases</NavLink><NavLink to="/about" onClick={() => setMenuOpen(false)}>About</NavLink><NavLink to="/contact" onClick={() => setMenuOpen(false)}>Contact</NavLink></div>
+        <span className="mobile-nav-heading">MENU</span>{renderLinks(() => setMenuOpen(false))}<div className="mobile-nav-secondary"><NavLink to="/use-cases/" onClick={() => setMenuOpen(false)}>Use Cases</NavLink><NavLink to="/about/" onClick={() => setMenuOpen(false)}>About</NavLink><NavLink to="/contact/" onClick={() => setMenuOpen(false)}>Contact</NavLink></div>
       </nav>
     </div>}</header>
   );

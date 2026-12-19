@@ -4,7 +4,7 @@ import {
   AlertCircle, Camera, Download, LoaderCircle,
   ShieldCheck, SwitchCamera, Zap, ZapOff, Focus, Sun, Settings2, X
 } from 'lucide-react';
-import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, verifyOfficialAndroidChrome, createRequestConfirmationId, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
+import { buildCaptureMetadata, createCaptureFilename, requestCurrentLocation, assessCaptureEligibility, verifyOfficialAndroidChrome, createRequestConfirmationId, isKnownVirtualCameraLabel, LocationAccuracyError, type CaptureEligibility, type CaptureMetadata, type LocationMetadata } from '../utils/capture';
 import { encryptCaptureDraft, assembleCapturePackage, verifyServerReceipt, type ServerReceipt } from '../utils/crypto';
 
 type AspectRatio = 'Sensor' | '1:1' | '4:3' | '16:9' | '9:16';
@@ -125,7 +125,7 @@ const Capture: React.FC = () => {
   const retakeCountRef = useRef(0);
   const cameraSwitchCountRef = useRef(0);
 
-  const eligibility = assessCaptureEligibility();
+  const [eligibility, setEligibility] = useState<CaptureEligibility | null>(null);
   const [stage, setStage] = useState<Stage>('eligibility');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +163,11 @@ const Capture: React.FC = () => {
 
   useEffect(() => {
     pageOpenedMonotonicRef.current = performance.now();
+  }, []);
+  useEffect(() => {
+    // Browser capability checks must run only after hydration; keep the exact same
+    // eligibility gate and re-check again when the user starts the capture flow.
+    setEligibility(assessCaptureEligibility());
   }, []);
   useEffect(() => {
     let cancelled = false;
@@ -737,6 +742,17 @@ const Capture: React.FC = () => {
   };
 
   const displayTime = metadata ? new Date(metadata.capturedAt).toLocaleString() : '';
+
+  if (!eligibility) {
+    return (
+      <div className="capture-view">
+        <section className="card capture-eligibility-card" role="status" aria-live="polite">
+          <h2>Checking device compatibility…</h2>
+          <p>Capture checks run in your browser before camera or location access is requested.</p>
+        </section>
+      </div>
+    );
+  }
 
   if (!publicKey) {
     return (
