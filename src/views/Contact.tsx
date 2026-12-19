@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, BriefcaseBusiness, CalendarDays, Globe2,
+  ArrowUpRight, BriefcaseBusiness, CalendarDays,
   Mail, MessageCircle, Newspaper, Scale, ShieldAlert, UserRound
 } from 'lucide-react';
 
