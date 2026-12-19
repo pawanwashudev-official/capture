@@ -41,6 +41,11 @@ function RouteMetadata() {
   }, [pathname]);
   return null;
 }
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
 function AppShell() {
   const { pathname } = useLocation();
   const isReceiverCapturePage = pathname.replace(/\/+$/, '') === '/capture';
@@ -48,6 +53,7 @@ function AppShell() {
   const isStandalonePage = isReceiverCapturePage || isUnlockDetailPage;
   return (
     <div className={isUnlockDetailPage ? 'app-container unlock-detail-shell' : 'app-container'}>
+      <ScrollToTop />
       <RouteMetadata />
       {!isStandalonePage && <Header />}
       <main className={isUnlockDetailPage ? 'main-content unlock-detail-main' : 'main-content'}>
