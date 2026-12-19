@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Check, Copy, Link2, Trash2 } from 'lucide-react';
 import { getAllRequests, deleteRequest } from '../utils/db';
 
@@ -15,8 +16,11 @@ const Requests: React.FC = () => {
   };
   useEffect(() => { loadRequests().catch(() => setError('Saved requests could not be loaded.')); }, []);
 
-  const getCaptureLink = (publicKey: string) =>
-    window.location.origin + '/#/capture?k=' + encodeURIComponent(publicKey);
+  const getCaptureLink = (publicKey: string) => {
+    const url = new URL('/capture/', window.location.origin);
+    url.searchParams.set('k', publicKey);
+    return url.toString();
+  };
 
   const copyToClipboard = async (text: string, id: string) => {
     try {
@@ -42,7 +46,7 @@ const Requests: React.FC = () => {
         <div className="empty-state">
           <span className="empty-state-icon"><Link2 size={22} aria-hidden="true" /></span>
           <strong>No requests yet</strong><p>Create a new photo request to get started.</p>
-          <a className="btn btn-primary" href="/#/">Create request</a>
+          <Link className="btn btn-primary" to="/">Create request</Link>
         </div>
       ) : (
         <div className="request-list">

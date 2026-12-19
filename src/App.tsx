@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Home from './views/Home';
 import Requests from './views/Requests';
 import Capture from './views/Capture';
@@ -10,34 +10,25 @@ import About from './views/About';
 import Contact from './views/Contact';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import { getCanonicalUrl, getPageMetadata, getPageStructuredData } from './seo';
 import './App.css';
 import './product.css';
-
-const pageMetadata: Record<string, { title: string; description: string }> = {
-  '/': { title: 'New Photo Request — Capture by Neubofy', description: 'Create an encrypted private photo request link.' },
-  '/requests': { title: 'My Requests — Capture by Neubofy', description: 'Manage your saved private photo request links.' },
-  '/capture': { title: 'Submit Photo — Capture by Neubofy', description: 'Submit a photo through official Android Google Chrome.' },
-  '/unlock': { title: 'Unlock Capture File — Capture by Neubofy', description: 'Automatically unlock CAPTURE3 files with their matching local request key.' },
-  '/settings': { title: 'Settings — Capture by Neubofy', description: 'Manage local request keys and secure backups.' },
-  '/use-cases': { title: 'Capture Use Cases — Real-World Live Photo Requests', description: 'Practical ways to request a fresh, encrypted live photo.' },
-  '/about': { title: 'About Capture — Built by Pawan Washudev', description: 'How Capture works, why it was built and what it cannot guarantee.' },
-  '/contact': { title: 'Contact Pawan Washudev & Neubofy — Capture', description: 'Book a meeting or contact Pawan Washudev and Neubofy.' },
-};
 function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
-    let requestName = '';
-    if (pathname.startsWith('/unlock/')) {
-      try { requestName = decodeURIComponent(pathname.slice('/unlock/'.length)); } catch { requestName = ''; }
-    }
-    const page = requestName
-      ? { title: `${requestName} — Capture by Neubofy`, description: `Unlocked photo and capture details for ${requestName}.` }
-      : pageMetadata[pathname] ?? pageMetadata['/'];
+    const page = getPageMetadata(pathname);
+    const canonical = getCanonicalUrl(pathname);
     document.title = page.title;
     document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', page.description);
-    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', ['/', '/use-cases', '/about', '/contact'].includes(pathname) ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
+    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', 'index, follow, max-image-preview:large');
     document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', page.title);
     document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.setAttribute('content', page.description);
+    document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute('content', canonical);
+    document.querySelector<HTMLMetaElement>('meta[name="twitter:title"]')?.setAttribute('content', page.title);
+    document.querySelector<HTMLMetaElement>('meta[name="twitter:description"]')?.setAttribute('content', page.description);
+    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', canonical);
+    const pageSchema = document.querySelector<HTMLScriptElement>('#page-structured-data');
+    if (pageSchema) pageSchema.textContent = JSON.stringify(getPageStructuredData(pathname));
   }, [pathname]);
   return null;
 }
@@ -46,7 +37,7 @@ function ScrollToTop() {
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return null;
 }
-function AppShell() {
+export function AppShell() {
   const { pathname } = useLocation();
   const isReceiverCapturePage = pathname.replace(/\/+$/, '') === '/capture';
   const isUnlockDetailPage = pathname.startsWith('/unlock/');

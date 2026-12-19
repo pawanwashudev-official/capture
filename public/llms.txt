@@ -1,74 +1,53 @@
 # Capture by Neubofy
 
-Capture is a browser-based live photo request and verification tool.
-Website: https://capture.neubofy.in/
-Source: https://github.com/pawanwashudev-official/capture
-Publisher: Neubofy — https://neubofy.in/
-Developer: Pawan Washudev — https://github.com/pawanwashudev-official
+Capture is a browser-based live photo request and verification tool. A requester creates a named link; a recipient captures a fresh photo in the supported Android Chrome flow and saves an encrypted CAPTURE3 `.capture` file. The recipient shares that file using their own messaging or email app. Capture does not host the photo or receive the photo bytes.
 
-## What Capture is — and is not
-Capture is not a camera app, generic file-encryption tool, photo transfer service or photo-hosting service. The requester creates a named request link in a browser. The link contains a public lock key; it cannot unlock the photo. The matching private unlock key is saved in the requester's browser. The recipient takes a live camera photo through the supported flow. The photo and details are encrypted locally into a CAPTURE3 .capture file, which the recipient shares through WhatsApp, Telegram, email or another chat app. Capture does not host the photo or receive its photo bytes.
+- Website: https://capture.neubofy.in/
+- Publisher: Neubofy — https://neubofy.in/
+- Developer: Pawan Washudev — https://github.com/pawanwashudev-official
+- Source code: https://github.com/pawanwashudev-official/capture
 
-## How it works
-1. Create a named request. Your browser generates a key pair, keeps the private key locally and puts only the public key in the request link.
-2. The recipient opens the link on a supported Android phone using official Google Chrome 130 or newer. The flow requests precise GPS (reported accuracy no worse than 100 metres), runs live camera and browser checks, and requests hardware-backed Android Key Attestation.
-3. The photo and metadata are encrypted on the recipient's phone. The receipt server receives the encrypted bundle's SHA-256 hash, attestation data, GPS and request context—not the photo bytes or .capture file.
-4. The server checks the Android hardware attestation chain against Google's trusted roots and revocation information and signs a receipt with server time and available IP details.
-5. The recipient saves the CAPTURE3 .capture file locally and shares it through their chosen chat or email app.
-6. The requester drops the file into Unlock in the browser holding the matching private key. The browser verifies the receipt and file hash offline, then decrypts the photo and metadata locally.
+## Main pages
 
-## Real-world use cases
-- Used-item checks through OLX, Facebook Marketplace or WhatsApp.
-- Remote PG, flat and rental checks.
-- Fresh live-photo requests for online interactions and peer-to-peer deals.
-- Parcel damage and defective-product documentation.
-- Field work, site progress, technician visits and local service proof.
-- Remote property, vehicle and family check-ins.
-- Privacy-first snapshots and meter readings without sending photo bytes to a photo-hosting server.
-- Civic and community reports with GPS and signed server-time context.
-These are use cases, not guarantees that a photo proves ownership, identity, intent or an unstaged scene.
+- Home and new request: https://capture.neubofy.in/
+- Saved requests: https://capture.neubofy.in/requests/
+- Recipient live capture: https://capture.neubofy.in/capture/
+- Unlock and verify a file: https://capture.neubofy.in/unlock/
+- Local settings and key backups: https://capture.neubofy.in/settings/
+- Real-world use cases: https://capture.neubofy.in/use-cases/
+- How Capture works and its limitations: https://capture.neubofy.in/about/
+- Contact: https://capture.neubofy.in/contact/
 
-## Strict Android and Chrome requirements
-Capture submission requires an Android phone running official Google Chrome 130 or newer, with a locked bootloader and Verified Boot state reported by hardware-backed Android Key Attestation. The server verifies the attestation trust chain against Google's Android hardware attestation roots and checks revocation information. iPhones, iPads, tablets, laptops, desktops, emulators, in-app browsers and other browsers are not supported for recipient capture. Precise GPS with reported accuracy of 100 metres or better is required.
+## How the flow works
 
-A website cannot independently and reliably inspect every root method or runtime compromise. Attestation does not guarantee the absence of all exploits or camera-feed manipulation.
+1. The requester creates a named request. The browser generates a public/private key pair and stores the private key locally; only the public key is placed in the shareable request link.
+2. The recipient opens the request on a supported Android phone using official Google Chrome 130 or newer. The capture flow checks browser and camera signals, requests precise GPS and uses hardware-backed Android Key Attestation.
+3. The recipient's browser encrypts the photo and capture details locally into a CAPTURE3 `.capture` file.
+4. Capture's receipt API receives the encrypted bundle's SHA-256 hash, attestation material, GPS and request/network context. It does not receive the photo bytes or the `.capture` file.
+5. The server verifies the attestation evidence and signs a receipt with server time and available network context.
+6. The requester opens Unlock in the browser that holds the matching private key. The browser verifies the signed receipt and ciphertext hash before decrypting locally.
 
-## Extra metadata provided
-Depending on device and server availability, metadata and the signed receipt can include GPS coordinates, reported accuracy and a Google Maps link; server-observed client IP, IP city/region/country and approximate GPS-to-IP distance; trusted server time and phone-reported capture time; phone model, Android and Chrome versions; camera and screen information; live pixel checks and exposure/zoom probes; session timings including retakes or camera switches where recorded; signed receipt, ciphertext SHA-256 and cryptographic verification results. IP location is approximate and optional fields may be unavailable.
+## Capture requirements
 
-## Honest reliability and limitations
-The receiver flow has no gallery picker or in-app edit/crop step. It rejects unsupported devices and browsers, checks hardware-backed boot-state attestation, checks known virtual or external camera labels, runs pixel/probe checks and verifies the signed receipt and file hash before unlock. These checks cannot guarantee detection of every filter, AI-generated scene, virtual feed or physical-camera spoof. Someone can photograph another screen or printout, use Mock GPS with a VPN, forward the request link to someone with a supported Android phone, or use advanced tools on a compromised device. Root status is not independently proven by a website. Capture is intended for high-trust everyday verification, not courtroom evidence, forensic use or legal proof.
+Recipient capture requires a supported Android phone running official Google Chrome 130 or newer, a locked bootloader and Verified Boot state reported through hardware-backed Android Key Attestation. Precise GPS with reported accuracy of 100 metres or better is required. iOS, iPadOS, desktop, tablet, emulator, in-app browsers and other browser engines are not supported for recipient capture.
 
-## Privacy and funding
-Capture has no ads, tracking scripts, user accounts or paywall. Photo bytes are encrypted on the recipient's device and are not sent to Capture's server. The server receives the ciphertext hash, Android attestation, GPS, request context and network details needed for the signed receipt. Capture is free because Neubofy's core business funds development and maintenance: https://neubofy.in/
+## Privacy and security boundaries
 
-## Contact and verified links
-### Developer — Pawan Washudev
-- General / casual: pawanwashudev@gmail.com
-- Professional / work: pawanwashudev@neubofy.in
-- GitHub: https://github.com/pawanwashudev-official
-- Gravatar: https://gravatar.com/pawanwashudevofficial
-- Book a meeting: https://booking.neubofy.in
+Request keys and saved requests are stored in the user's browser. Photo bytes are encrypted on the recipient's device and are not uploaded to Capture's servers. Users share the encrypted file themselves. The requester decrypts it locally in the browser that holds the matching private key.
 
-### Neubofy official emails
-- Support: support@neubofy.in
-- General Contact: contact@neubofy.in
+The receiver flow does not offer a gallery picker or in-app editing step. Device attestation, browser checks, live camera probes and signed receipts provide verification signals; they do not prove identity, ownership, intent or an unstaged scene. A website cannot reliably detect every root method, exploit, virtual feed or physical-camera spoof. Capture is intended for high-trust everyday checks, not courtroom evidence or forensic proof.
+
+## Technical references
+
+- Android Key Attestation: https://developer.android.com/privacy-and-security/security-key-attestation
+- Android Verified Boot: https://source.android.com/docs/security/features/verifiedboot/verified-boot
+- Browser camera access: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+
+## Contact
+
+- General enquiries: contact@neubofy.in
+- Product help: support@neubofy.in
+- Security reports: security@neubofy.in
 - Feedback: feedback@neubofy.in
-- Security & Incidents: incident@neubofy.in
-- Services: services@neubofy.in
-- Press & Media: press@neubofy.in
-- Legal: legal@neubofy.in
-- Direct / CEO: ceo@neubofy.in
-
-### Neubofy website and social profiles
-- Website: https://neubofy.in
-- GitHub: https://github.com/neubofy
-- Instagram: https://instagram.com/neubofy
-- X / Twitter: https://x.com/neubofy
-- Facebook: https://facebook.com/neubofy
-- Telegram: https://t.me/neubofy
-
-### Capture pages
-- Use cases: https://capture.neubofy.in/#/use-cases
-- About: https://capture.neubofy.in/#/about
-- Contact: https://capture.neubofy.in/#/contact
+- Developer work email: pawanwashudev@neubofy.in
+- Meeting booking: https://booking.neubofy.in

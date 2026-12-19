@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
 
-# Allow ChatGPT search discovery, while keeping the separate training crawler opted out.
+# ChatGPT Search indexing is separate from the model-training crawler policy.
 User-agent: OAI-SearchBot
 Allow: /
 

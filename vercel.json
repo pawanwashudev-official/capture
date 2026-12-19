@@ -44,5 +44,15 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/unlock/:requestId",
+      "destination": "/unlock/index.html"
+    },
+    {
+      "source": "/unlock/:requestId/",
+      "destination": "/unlock/index.html"
+    }
   ]
 }

@@ -5,9 +5,9 @@ Capture is a browser-based live photo request and verification tool. It is not a
 Create a named request in your browser. Capture generates a public/private key pair: the public key goes in the request link and can lock a photo, while the private unlock key stays in the browser that created the request. The recipient opens the link on a supported Android phone, takes a live camera photo and gets a CAPTURE3 .capture file. They send that file through WhatsApp, Telegram, email or another chat app. The requester opens Unlock in the browser holding the private key; the browser verifies and decrypts the file locally.
 
 - Website: https://capture.neubofy.in/
-- Use cases: https://capture.neubofy.in/#/use-cases
-- About: https://capture.neubofy.in/#/about
-- Contact: https://capture.neubofy.in/#/contact
+- Use cases: https://capture.neubofy.in/use-cases/
+- About: https://capture.neubofy.in/about/
+- Contact: https://capture.neubofy.in/contact/
 - Neubofy: https://neubofy.in/
 - Developer: Pawan Washudev — https://github.com/pawanwashudev-official
 - Source: https://github.com/pawanwashudev-official/capture
@@ -55,6 +55,12 @@ Capture has no ads, tracking scripts, user accounts or paywall. Its development 
 
 Never put the private signing key or HMAC secret in a VITE_* variable.
 
+## Application pages
+- Saved requests: https://capture.neubofy.in/requests/
+- Recipient capture: https://capture.neubofy.in/capture/
+- Unlock: https://capture.neubofy.in/unlock/
+- Settings: https://capture.neubofy.in/settings/
+
 ## Contact
 ### Pawan Washudev
 - General / casual: pawanwashudev@gmail.com
@@ -67,7 +73,7 @@ Never put the private signing key or HMAC secret in a VITE_* variable.
 - Support: support@neubofy.in
 - General Contact: contact@neubofy.in
 - Feedback: feedback@neubofy.in
-- Security & Incidents: incident@neubofy.in
+- Security & Incidents: security@neubofy.in
 - Services: services@neubofy.in
 - Press & Media: press@neubofy.in
 - Legal: legal@neubofy.in

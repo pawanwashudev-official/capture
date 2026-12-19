@@ -2,6 +2,7 @@ import {
   ArrowRight, Building2, BriefcaseBusiness, ClipboardCheck, PackageCheck,
   ShoppingBag, ShieldCheck, Truck, Users, Wrench
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const cases = [
   {
@@ -124,7 +125,7 @@ const UseCases = () => (
       <span className="info-kicker">WHEN I WOULD USE CAPTURE</span>
       <h1>Sometimes, you need to see it as it is now.</h1>
       <p>I built Capture for those moments when someone is describing an item, place or situation from somewhere else, and I need to see it for myself. I create a named request, share one link, and the person at the location makes a fresh camera capture. They send the resulting .capture file back to me, and I can open it in the browser where I created the request.</p>
-      <a className="use-cases-primary-link" href="#/">Create a photo request <ArrowRight size={16} aria-hidden="true" /></a>
+      <Link className="use-cases-primary-link" to="/">Create a photo request <ArrowRight size={16} aria-hidden="true" /></Link>
     </header>
 
     <section className="use-cases-intro-strip" aria-label="Capture at a glance">
@@ -161,9 +162,9 @@ const UseCases = () => (
         <h2>Make the request about the thing you need to see.</h2>
         <p>Give the request a clear name, share the link with the person at the location, and ask them to show the detail that matters to you. The same flow works whether it is a vehicle, a room, a parcel or a work site.</p>
       </div>
-      <a href="#/">Create request <ArrowRight size={16} aria-hidden="true" /></a>
+      <Link to="/">Create request <ArrowRight size={16} aria-hidden="true" /></Link>
     </section>
-    <p className="info-page-cta">I explain the capture process and technical details on the <a href="#/about">About Capture page <ArrowRight size={15} /></a>.</p>
+    <p className="info-page-cta">I explain the capture process and technical details on the <Link to="/about/">About Capture page <ArrowRight size={15} /></Link>.</p>
   </article>
 );
 
