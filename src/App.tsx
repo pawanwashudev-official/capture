@@ -13,6 +13,7 @@ import Footer from './components/Footer';
 import { getCanonicalUrl, getPageMetadata, getPageStructuredData } from './seo';
 import './App.css';
 import './product.css';
+import './revamp.css';
 function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -20,7 +21,7 @@ function RouteMetadata() {
     const canonical = getCanonicalUrl(pathname);
     document.title = page.title;
     document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', page.description);
-    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', 'index, follow, max-image-preview:large');
+    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.setAttribute('content', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
     document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', page.title);
     document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.setAttribute('content', page.description);
     document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute('content', canonical);
@@ -47,7 +48,7 @@ export function AppShell() {
       <ScrollToTop />
       <RouteMetadata />
       {!isStandalonePage && <Header />}
-      <main className={isUnlockDetailPage ? 'main-content unlock-detail-main' : 'main-content'}>
+      <main id="main-content" tabIndex={-1} className={isUnlockDetailPage ? 'main-content unlock-detail-main' : 'main-content'}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/requests" element={<Requests />} />

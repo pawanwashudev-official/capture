@@ -1,53 +1,54 @@
 # Capture by Neubofy
 
-Capture is a browser-based live photo request and verification tool. A requester creates a named link; a recipient captures a fresh photo in the supported Android Chrome flow and saves an encrypted CAPTURE3 `.capture` file. The recipient shares that file using their own messaging or email app. Capture does not host the photo or receive the photo bytes.
+> Free, open-source browser tool to request a fresh live-camera photo by link—not a gallery upload. Encrypted locally into a `.capture` (CAPTURE3) file with Android hardware attestation and signed receipts. Zero server photo storage.
 
-- Website: https://capture.neubofy.in/
-- Publisher: Neubofy — https://neubofy.in/
-- Developer: Pawan Washudev — https://github.com/pawanwashudev-official
-- Source code: https://github.com/pawanwashudev-official/capture
+- **Website**: https://capture.neubofy.in/
+- **Sitemap**: https://capture.neubofy.in/sitemap.xml
+- **Full AI Reference**: https://capture.neubofy.in/llms-full.txt
+- **Publisher**: Neubofy — https://neubofy.in/
+- **Developer**: Pawan Washudev — https://github.com/pawanwashudev-official
+- **Source Code**: https://github.com/pawanwashudev-official/capture
+- **Price**: Free, no ads, no tracking, no accounts
 
-## Main pages
+## Main Pages
 
-- Home and new request: https://capture.neubofy.in/
-- Saved requests: https://capture.neubofy.in/requests/
-- Recipient live capture: https://capture.neubofy.in/capture/
-- Unlock and verify a file: https://capture.neubofy.in/unlock/
-- Local settings and key backups: https://capture.neubofy.in/settings/
-- Real-world use cases: https://capture.neubofy.in/use-cases/
-- How Capture works and its limitations: https://capture.neubofy.in/about/
-- Contact: https://capture.neubofy.in/contact/
+- [Home & New Photo Request](https://capture.neubofy.in/) — Understand Capture in seconds and create a shareable live photo request link.
+- [How Capture Works & Honest Limits](https://capture.neubofy.in/about/) — Architecture, key pairs, Android attestation, signed receipts and limits.
+- [14 Real-World Use Cases](https://capture.neubofy.in/use-cases/) — Second-hand buying, rentals, property checks, deliveries, vehicles, repairs, stock and site visits.
+- [Unlock & Verify a .capture File](https://capture.neubofy.in/unlock/) — Verify the signed receipt and SHA-256 hash offline, then decrypt locally.
+- [Submit a Live Photo (Recipient)](https://capture.neubofy.in/capture/) — Supported Android Chrome 130+ live capture flow.
+- [My Saved Requests](https://capture.neubofy.in/requests/) — Local browser list of created request links.
+- [Local Key Backup & Settings](https://capture.neubofy.in/settings/) — Export, restore or clear local private request keys.
+- [Contact & Security](https://capture.neubofy.in/contact/) — Enquiries, support, security disclosures and meeting booking.
 
-## How the flow works
+## How It Works (3 Steps)
 
-1. The requester creates a named request. The browser generates a public/private key pair and stores the private key locally; only the public key is placed in the shareable request link.
-2. The recipient opens the request on a supported Android phone using official Google Chrome 130 or newer. The capture flow checks browser and camera signals, requests precise GPS and uses hardware-backed Android Key Attestation.
-3. The recipient's browser encrypts the photo and capture details locally into a CAPTURE3 `.capture` file.
-4. Capture's receipt API receives the encrypted bundle's SHA-256 hash, attestation material, GPS and request/network context. It does not receive the photo bytes or the `.capture` file.
-5. The server verifies the attestation evidence and signs a receipt with server time and available network context.
-6. The requester opens Unlock in the browser that holds the matching private key. The browser verifies the signed receipt and ciphertext hash before decrypting locally.
+1. **Create a named request link**: Your browser generates a public/private key pair locally. Only the public lock key goes inside the shareable link.
+2. **The recipient takes a live photo**: Opened in official Google Chrome 130+ on a supported Android phone. Checks live camera, precise GPS (≤ 100 m) and hardware-backed Android Key Attestation, then encrypts the photo locally into a `.capture` (CAPTURE3) file.
+3. **Unlock & verify privately**: The recipient sends the `.capture` file back over WhatsApp, email or SMS. Open Unlock in the browser holding the matching private key to verify the signed receipt and ciphertext hash offline, then decrypt locally.
 
-## Capture requirements
+## Regular Chat Photo vs. Capture File
 
-Recipient capture requires a supported Android phone running official Google Chrome 130 or newer, a locked bootloader and Verified Boot state reported through hardware-backed Android Key Attestation. Precise GPS with reported accuracy of 100 metres or better is required. iOS, iPadOS, desktop, tablet, emulator, in-app browsers and other browser engines are not supported for recipient capture.
+- **Gallery uploads**: Allowed in chat apps | Blocked in Capture (live camera only)
+- **In-app editing/cropping**: Allowed in chat apps | Blocked before encryption in Capture
+- **Server photo storage**: Stored on chat/cloud servers | Zero — photo bytes are never uploaded to Capture servers
+- **Tamper-evident receipt**: None | Signed server receipt with server time & SHA-256 ciphertext hash
+- **App / account required**: Usually yes | No — runs in the browser
 
-## Privacy and security boundaries
+## Key Boundaries & Honest Limits
 
-Request keys and saved requests are stored in the user's browser. Photo bytes are encrypted on the recipient's device and are not uploaded to Capture's servers. Users share the encrypted file themselves. The requester decrypts it locally in the browser that holds the matching private key.
+- Requester & unlocker: any modern browser (no app/account).
+- Photographer: Android phone with official Google Chrome 130+, locked bootloader, Verified Boot, and precise GPS (≤ 100 m). Desktop, iOS/iPadOS, emulators and in-app browsers are blocked for capture.
+- A website cannot stop someone from pointing a real camera at another screen or printed image, or combining mock GPS with a VPN. Capture is designed for high-trust everyday checks—not courtroom or forensic proof.
 
-The receiver flow does not offer a gallery picker or in-app editing step. Device attestation, browser checks, live camera probes and signed receipts provide verification signals; they do not prove identity, ownership, intent or an unstaged scene. A website cannot reliably detect every root method, exploit, virtual feed or physical-camera spoof. Capture is intended for high-trust everyday checks, not courtroom evidence or forensic proof.
+## WebMCP Browser Tools
 
-## Technical references
-
-- Android Key Attestation: https://developer.android.com/privacy-and-security/security-key-attestation
-- Android Verified Boot: https://source.android.com/docs/security/features/verifiedboot/verified-boot
-- Browser camera access: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+The home page registers `get_capture_overview` (read-only) and `create_capture_request` on `document.modelContext` for compatible AI browsers.
 
 ## Contact
 
-- General enquiries: contact@neubofy.in
-- Product help: support@neubofy.in
-- Security reports: security@neubofy.in
+- General: contact@neubofy.in
+- Support: support@neubofy.in
+- Security: security@neubofy.in
 - Feedback: feedback@neubofy.in
-- Developer work email: pawanwashudev@neubofy.in
 - Meeting booking: https://booking.neubofy.in
