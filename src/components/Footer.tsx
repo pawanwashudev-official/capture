@@ -1,5 +1,6 @@
 import { ArrowUpRight, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { FacebookIcon, GitHubIcon, InstagramIcon, TelegramIcon, XIcon } from './SocialIcons';
 
 const Footer = () => (
   <footer className="site-footer">
@@ -42,11 +43,11 @@ const Footer = () => (
           neubofy.in <ArrowUpRight size={13} aria-hidden="true" />
         </a>
         <div className="footer-social-links" aria-label="Neubofy social channels">
-          <a href="https://github.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on GitHub">GH</a>
-          <a href="https://instagram.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Instagram">IG</a>
-          <a href="https://x.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on X">X</a>
-          <a href="https://facebook.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Facebook">FB</a>
-          <a href="https://t.me/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Telegram">TG</a>
+          <a href="https://github.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on GitHub"><GitHubIcon size={18} /></a>
+          <a href="https://instagram.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Instagram"><InstagramIcon size={18} /></a>
+          <a href="https://x.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on X"><XIcon size={16} /></a>
+          <a href="https://facebook.com/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Facebook"><FacebookIcon size={18} /></a>
+          <a href="https://t.me/neubofy" target="_blank" rel="noopener noreferrer" aria-label="Neubofy on Telegram"><TelegramIcon size={18} /></a>
         </div>
       </section>
 

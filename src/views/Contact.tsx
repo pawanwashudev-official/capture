@@ -1,7 +1,8 @@
 import {
-  ArrowUpRight, AtSign, BriefcaseBusiness, CalendarDays, Camera, Code2,
-  Globe, Mail, MessageCircle, Newspaper, Scale, ShieldAlert, UserRound, Users
+  ArrowUpRight, BriefcaseBusiness, CalendarDays,
+  Globe, Mail, MessageCircle, Newspaper, Scale, ShieldAlert, UserRound
 } from 'lucide-react';
+import { FacebookIcon, GitHubIcon, InstagramIcon, TelegramIcon, XIcon } from '../components/SocialIcons';
 
 const primaryContacts = [
   { label: 'General enquiries', address: 'contact@neubofy.in', description: 'Product questions, partnerships and general messages', Icon: Mail },
@@ -19,10 +20,11 @@ const specialistContacts = [
 
 const socialLinks = [
   { label: 'Website', detail: 'neubofy.in', url: 'https://neubofy.in', Icon: Globe },
-  { label: 'GitHub', detail: 'github.com/neubofy', url: 'https://github.com/neubofy', Icon: Code2 },
-  { label: 'Instagram', detail: '@neubofy', url: 'https://instagram.com/neubofy', Icon: Camera },
-  { label: 'Facebook', detail: '@neubofy', url: 'https://facebook.com/neubofy', Icon: Users },
-  { label: 'X', detail: '@neubofy', url: 'https://x.com/neubofy', Icon: AtSign },
+  { label: 'GitHub', detail: 'github.com/neubofy', url: 'https://github.com/neubofy', Icon: GitHubIcon },
+  { label: 'Instagram', detail: '@neubofy', url: 'https://instagram.com/neubofy', Icon: InstagramIcon },
+  { label: 'X', detail: '@neubofy', url: 'https://x.com/neubofy', Icon: XIcon },
+  { label: 'Facebook', detail: '@neubofy', url: 'https://facebook.com/neubofy', Icon: FacebookIcon },
+  { label: 'Telegram', detail: '@neubofy', url: 'https://t.me/neubofy', Icon: TelegramIcon },
 ];
 
 const Contact = () => (

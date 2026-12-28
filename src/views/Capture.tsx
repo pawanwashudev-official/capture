@@ -1001,7 +1001,7 @@ const Capture: React.FC = () => {
       )}
 
       {error && (
-        <div className="card" role="alert" style={{ border: '1px solid #fecaca', color: '#991b1b', background: '#fef2f2' }}>
+        <div className="card" role="alert" style={{ border: '1px solid rgba(239, 68, 68, 0.35)', color: '#FCA5A5', background: 'rgba(239, 68, 68, 0.1)' }}>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontWeight: 700 }}><AlertCircle size={19} /> Capture unavailable</div>
           <p style={{ color: 'inherit', margin: '0.5rem 0 0' }}>{error}</p>
           {stage === 'eligibility' && preciseLocationAccuracy !== null && preciseLocationAccuracy > 100 && (

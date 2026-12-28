@@ -144,23 +144,23 @@ const SettingsView: React.FC = () => {
 
       {status && (
         <div className="card" style={{ 
-          background: status.type === 'success' ? '#f0fdf4' : '#fef2f2', 
-          border: `1px solid ${status.type === 'success' ? '#dcfce7' : '#fee2e2'}`,
-          color: status.type === 'success' ? '#166534' : '#991b1b',
+          background: status.type === 'success' ? 'rgba(255, 106, 0, 0.12)' : 'rgba(239, 68, 68, 0.12)', 
+          border: `1px solid ${status.type === 'success' ? 'rgba(255, 106, 0, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`,
+          color: status.type === 'success' ? '#FF8533' : '#FCA5A5',
           display: 'flex',
           gap: '0.75rem',
           animation: 'slideIn 0.3s ease-out',
           marginBottom: '1.5rem'
         }}>
           {status.type === 'success' ? <Check size={20} /> : <AlertCircle size={20} />}
-          <p style={{ margin: 0, fontWeight: 600 }}>{status.message}</p>
+          <p style={{ margin: 0, fontWeight: 600, color: 'inherit' }}>{status.message}</p>
         </div>
       )}
 
 <section className="card">
         <h3>Backup and restore</h3>
         <p>Move your request keys to another device or keep a backup file in a secure location.</p>
-        <p style={{ margin: '0 0 1rem', color: '#9A572E', fontSize: '0.8rem', lineHeight: 1.55 }}>
+        <p style={{ margin: '0 0 1rem', color: '#FF8533', fontSize: '0.8rem', lineHeight: 1.55 }}>
           Warning: The exported .json file contains unencrypted private keys. Keep it private and store it securely.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -183,13 +183,13 @@ const SettingsView: React.FC = () => {
         </div>
       </section>
 
-      <section className="card" style={{ border: '1px solid #fee2e2' }}>
-        <h3 style={{ color: '#991b1b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <section className="card danger-card" style={{ border: '1px solid rgba(239, 68, 68, 0.35)' }}>
+        <h3 style={{ color: '#FCA5A5', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <ShieldAlert size={20} />
           Danger Zone
         </h3>
         <p>Permanently remove all local data from this browser.</p>
-        <button className="btn btn-outline" style={{ color: '#ef4444', borderColor: '#fca5a5' }} onClick={handleClearAll}>
+        <button className="btn btn-outline danger-button" style={{ color: '#FCA5A5', borderColor: 'rgba(239, 68, 68, 0.4)' }} onClick={handleClearAll}>
           <Trash2 size={18} />
           Erase all local data
         </button>
