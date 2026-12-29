@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Upload, AlertCircle, Download, MapPin, ArrowLeft, ShieldCheck, Image as ImageIcon, FileText, ChevronDown } from 'lucide-react';
 import { decryptImage, extractRecipientPublicKey, toBase64, type DecryptedCapture } from '../utils/crypto';
 import { createImageFilename } from '../utils/capture';
@@ -417,7 +417,11 @@ const Unlock: React.FC = () => {
             <small>Tap to select a file</small>
           </div>
         </div>
-        {requests.length === 0 && <p className="unlock-key-help">No request keys saved. Restore your backup in Settings first.</p>}
+        {requests.length === 0 && (
+          <p className="unlock-key-help">
+            No request keys saved in this browser. <Link to="/settings/" className="revamp-inline-link">Restore your backup in Settings</Link> or <Link to="/" className="revamp-inline-link">create a new request</Link>.
+          </p>
+        )}
         {error && <div className="unlock-error" role="alert"><AlertCircle size={18} /><span>{error}</span></div>}
       </section>
     </div>

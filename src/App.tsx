@@ -40,8 +40,9 @@ function ScrollToTop() {
 }
 export function AppShell() {
   const { pathname } = useLocation();
-  const isReceiverCapturePage = pathname.replace(/\/+$/, '') === '/capture';
-  const isUnlockDetailPage = pathname.startsWith('/unlock/');
+  const normalizedPath = pathname.replace(/\/+$/, '');
+  const isReceiverCapturePage = normalizedPath === '/capture';
+  const isUnlockDetailPage = normalizedPath.startsWith('/unlock/');
   const isStandalonePage = isReceiverCapturePage || isUnlockDetailPage;
   return (
     <div className={isUnlockDetailPage ? 'app-container unlock-detail-shell' : 'app-container'}>

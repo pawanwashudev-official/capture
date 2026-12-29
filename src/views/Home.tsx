@@ -316,31 +316,31 @@ const Home: React.FC = () => {
             <span>NO ACCOUNT OR APP</span>
           </p>
           <h1 id="home-title">
-            Request a fresh live photo.<br />
+            Request a fresh live photo.{' '}
             <span>Not a gallery upload.</span>
           </h1>
           <p className="hero-description">
-            Need to see an item, room or parcel <strong>right now</strong>? Send a Capture link. The other person takes a live photo in Android Chrome and sends back a locked <code>.capture</code> file that only your browser can verify and open.
+            Send a link to see an item, room or parcel <strong>right now</strong>. The recipient captures in Android Chrome and returns a locked <code>.capture</code> file only your browser can verify and open.
           </p>
 
           <ul className="revamp-hero-points" aria-label="Key benefits">
             <li>
-              <CheckCircle2 size={17} aria-hidden="true" />
+              <CheckCircle2 size={16} aria-hidden="true" />
               <span>Blocks old gallery photos &amp; in-app editing</span>
             </li>
             <li>
-              <CheckCircle2 size={17} aria-hidden="true" />
-              <span>Photos are never uploaded to Capture servers</span>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>Zero photo uploads to Capture servers</span>
             </li>
             <li>
-              <CheckCircle2 size={17} aria-hidden="true" />
+              <CheckCircle2 size={16} aria-hidden="true" />
               <span>Private unlock key stays only in this browser</span>
             </li>
           </ul>
 
           <div className="revamp-hero-links">
             <a className="revamp-text-cta" href="#how-it-works">
-              How it works in 3 steps <ArrowRight size={15} aria-hidden="true" />
+              See how it works <ArrowRight size={15} aria-hidden="true" />
             </a>
             <Link className="revamp-secondary-cta" to="/unlock/">
               <Unlock size={15} aria-hidden="true" /> Unlock a .capture file
@@ -455,8 +455,8 @@ const Home: React.FC = () => {
               {comparisonRows.map((row) => (
                 <tr key={row.feature}>
                   <th scope="row">{row.feature}</th>
-                  <td>{row.regular}</td>
-                  <td className="is-highlight">
+                  <td data-label="Normal chat photo">{row.regular}</td>
+                  <td className="is-highlight" data-label="Capture (.capture) file">
                     <Check size={15} aria-hidden="true" />
                     <span>{row.capture}</span>
                   </td>
