@@ -11,6 +11,10 @@ export default defineConfig({
       disable: isSsrBuild,
       registerType: 'autoUpdate',
       injectRegister: null,
+      workbox: {
+        globIgnores: ['**/*.map'],
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       includeAssets: ['favicon.svg', 'icons/capture-192.png', 'icons/capture-512.png'],
       manifest: {
         name: 'Capture by Neubofy',

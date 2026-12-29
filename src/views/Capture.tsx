@@ -409,10 +409,12 @@ const Capture: React.FC = () => {
         model: environment.model,
       });
       if (!environment.allowed) throw new Error(environment.reason);
-      setPermissionProgress('Verifying Android with the server before requesting permissions…');
-      const serverResult = await checkServerAndroidEnvironment();
-      setServerDeviceCheck({ status: serverResult.compatible ? 'passed' : 'failed', message: serverResult.summary, checks: serverResult.checks });
-      if (!serverResult.compatible) throw new Error(serverResult.summary);
+      if (serverDeviceCheck.status !== 'passed') {
+        setPermissionProgress('Verifying Android with the server before requesting permissions…');
+        const serverResult = await checkServerAndroidEnvironment();
+        setServerDeviceCheck({ status: serverResult.compatible ? 'passed' : 'failed', message: serverResult.summary, checks: serverResult.checks });
+        if (!serverResult.compatible) throw new Error(serverResult.summary);
+      }
       setPermissionProgress('Waiting for camera permission…');
       const cameraStarted = performance.now();
       try {

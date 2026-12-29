@@ -55,7 +55,7 @@ const Footer = () => (
         <div className="founder-card">
           <img
             className="founder-avatar"
-            src="https://0.gravatar.com/avatar/f1b5ad3b6a5c5ff2617ea5477983f25a265036eee4f453f3c4806fb78c894494?s=256&d=initials"
+            src="https://0.gravatar.com/avatar/f1b5ad3b6a5c5ff2617ea5477983f25a265036eee4f453f3c4806fb78c894494?s=116&d=initials"
             width="58"
             height="58"
             alt="Pawan Washudev"

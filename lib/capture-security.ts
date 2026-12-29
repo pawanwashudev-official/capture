@@ -337,26 +337,78 @@ function checkCertificateDates(cert: X509Certificate): void {
   const now = Date.now();
   if (now < Date.parse(cert.validFrom) || now > Date.parse(cert.validTo)) throw new ApiError('The Android hardware attestation certificate is expired or not yet valid. Update Google Play system services and try again.', 403);
 }
-let trustCache: { expiresAt: number; roots: X509Certificate[]; revoked: Set<string> } | undefined;
+let trustCache: {
+  expiresAt: number;
+  roots: X509Certificate[];
+  revoked: Set<string>;
+  rootEtag?: string;
+  statusEtag?: string;
+} | undefined;
+let trustInFlight: Promise<{ roots: X509Certificate[]; revoked: Set<string> }> | undefined;
+
 async function googleTrust(): Promise<{ roots: X509Certificate[]; revoked: Set<string> }> {
   if (trustCache && trustCache.expiresAt > Date.now()) return trustCache;
-  try {
-    const [rootResponse, statusResponse] = await Promise.all([
-      fetch('https://android.googleapis.com/attestation/root', { headers: { accept: 'application/json' } }),
-      fetch('https://android.googleapis.com/attestation/status', { headers: { accept: 'application/json' } }),
-    ]);
-    if (!rootResponse.ok || !statusResponse.ok) throw new Error('Google attestation trust service unavailable');
-    const rootJson = await rootResponse.json() as unknown;
-    const statusJson = await statusResponse.json() as { entries?: Record<string, unknown> };
-    if (!Array.isArray(rootJson) || rootJson.length < 1 || !statusJson.entries || typeof statusJson.entries !== 'object') throw new Error('Google attestation trust data incomplete');
-    const roots = rootJson.map((pem) => {
-      if (typeof pem !== 'string' || !pem.includes('BEGIN CERTIFICATE')) throw new Error('Invalid Google trust anchor encoding');
-      return new X509Certificate(pem);
-    });
-    const revoked = new Set(Object.keys(statusJson.entries).map((value) => value.toLowerCase().replace(/^0+/, '') || '0'));
-    trustCache = { expiresAt: Date.now() + 15 * 60_000, roots, revoked };
-    return trustCache;
-  } catch { throw new ApiError('Google Android attestation trust or revocation data could not be checked. No hardware verification is available right now.', 503); }
+  if (trustInFlight) return trustInFlight;
+
+  trustInFlight = (async () => {
+    try {
+      const rootHeaders: Record<string, string> = { accept: 'application/json' };
+      const statusHeaders: Record<string, string> = { accept: 'application/json' };
+      if (trustCache?.rootEtag) rootHeaders['if-none-match'] = trustCache.rootEtag;
+      if (trustCache?.statusEtag) statusHeaders['if-none-match'] = trustCache.statusEtag;
+
+      const [rootResponse, statusResponse] = await Promise.all([
+        fetch('https://android.googleapis.com/attestation/root', {
+          headers: rootHeaders,
+          signal: AbortSignal.timeout(5000),
+        }),
+        fetch('https://android.googleapis.com/attestation/status', {
+          headers: statusHeaders,
+          signal: AbortSignal.timeout(5000),
+        }),
+      ]);
+
+      let roots = trustCache?.roots;
+      if (rootResponse.status === 304 && trustCache) {
+        roots = trustCache.roots;
+      } else if (rootResponse.ok) {
+        const rootJson = await rootResponse.json() as unknown;
+        if (!Array.isArray(rootJson) || rootJson.length < 1) throw new Error('Google attestation trust data incomplete');
+        roots = rootJson.map((pem) => {
+          if (typeof pem !== 'string' || !pem.includes('BEGIN CERTIFICATE')) throw new Error('Invalid Google trust anchor encoding');
+          return new X509Certificate(pem);
+        });
+      } else {
+        throw new Error('Google attestation trust service unavailable');
+      }
+
+      let revoked = trustCache?.revoked;
+      if (statusResponse.status === 304 && trustCache) {
+        revoked = trustCache.revoked;
+      } else if (statusResponse.ok) {
+        const statusJson = await statusResponse.json() as { entries?: Record<string, unknown> };
+        if (!statusJson.entries || typeof statusJson.entries !== 'object') throw new Error('Google attestation trust data incomplete');
+        revoked = new Set(Object.keys(statusJson.entries).map((value) => value.toLowerCase().replace(/^0+/, '') || '0'));
+      } else {
+        throw new Error('Google attestation trust service unavailable');
+      }
+
+      trustCache = {
+        expiresAt: Date.now() + 15 * 60_000,
+        roots: roots!,
+        revoked: revoked!,
+        rootEtag: rootResponse.headers.get('etag') || trustCache?.rootEtag,
+        statusEtag: statusResponse.headers.get('etag') || trustCache?.statusEtag,
+      };
+      return trustCache;
+    } catch {
+      throw new ApiError('Google Android attestation trust or revocation data could not be checked. No hardware verification is available right now.', 503);
+    } finally {
+      trustInFlight = undefined;
+    }
+  })();
+
+  return trustInFlight;
 }
 async function verifyAndroidCertificateChain(chainBytes: Buffer[]): Promise<X509Certificate[]> {
   if (!chainBytes.length || chainBytes.length > 8) throw new ApiError('The Android attestation certificate chain is missing or too long.', 403);
