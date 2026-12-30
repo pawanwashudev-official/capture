@@ -1021,7 +1021,7 @@ const Capture: React.FC = () => {
       {stage !== 'camera' && (
         <footer className="capture-privacy-footer">
           <p>
-            <a href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">Open source · Inspect the code</a>.
+            <a href="https://github.com/iampawanwashudev/capture" target="_blank" rel="noopener noreferrer">Open source · Inspect the code</a>.
             Photo bytes are encrypted on this device and are never uploaded. The receipt API receives a ciphertext hash, WebAuthn attestation and GPS data, but not the photo or its ciphertext.
           </p>
           <p>Only locked, Verified Boot Android phones with official Chrome and hardware-backed attestation can complete capture.</p>

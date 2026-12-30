@@ -15,7 +15,7 @@ const Footer = () => (
         <p className="footer-description">
           Free, open-source live photo requests. No app install, no account, and zero photo uploads to Capture servers.
         </p>
-        <a className="footer-source-link" href="https://github.com/pawanwashudev-official/capture" target="_blank" rel="noopener noreferrer">
+        <a className="footer-source-link" href="https://github.com/iampawanwashudev/capture" target="_blank" rel="noopener noreferrer">
           Open-source code <ArrowUpRight size={14} aria-hidden="true" />
         </a>
         <nav className="footer-page-links" aria-label="Capture pages and references">
@@ -63,10 +63,10 @@ const Footer = () => (
           />
           <strong>Pawan Washudev</strong>
           <span>Developer, Neubofy</span>
-          <a href="https://github.com/pawanwashudev-official" target="_blank" rel="noopener noreferrer">
+          <a href="https://github.com/iampawanwashudev" target="_blank" rel="noopener noreferrer">
             GitHub profile <ArrowUpRight size={13} aria-hidden="true" />
           </a>
-          <a href="https://gravatar.com/pawanwashudevofficial" target="_blank" rel="noopener noreferrer">
+          <a href="https://gravatar.com/iampawanwashudev" target="_blank" rel="noopener noreferrer">
             Gravatar profile <ArrowUpRight size={13} aria-hidden="true" />
           </a>
         </div>

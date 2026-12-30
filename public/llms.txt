@@ -6,8 +6,8 @@
 - **Sitemap**: https://capture.neubofy.in/sitemap.xml
 - **Full AI Reference**: https://capture.neubofy.in/llms-full.txt
 - **Publisher**: Neubofy — https://neubofy.in/
-- **Developer**: Pawan Washudev — https://github.com/pawanwashudev-official
-- **Source Code**: https://github.com/pawanwashudev-official/capture
+- **Developer**: Pawan Washudev — https://github.com/iampawanwashudev
+- **Source Code**: https://github.com/iampawanwashudev/capture
 - **Price**: Free, no ads, no tracking, no accounts
 
 ## Main Pages

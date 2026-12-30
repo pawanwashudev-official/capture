@@ -92,8 +92,8 @@ const Contact = () => (
           <a href="mailto:pawanwashudev@gmail.com"><span>Personal email</span><strong>pawanwashudev@gmail.com</strong><ArrowUpRight size={14} /></a>
         </div>
         <div className="contact-developer-profiles">
-          <a href="https://github.com/pawanwashudev-official" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={13} /></a>
-          <a href="https://gravatar.com/pawanwashudevofficial" target="_blank" rel="noopener noreferrer">Gravatar <ArrowUpRight size={13} /></a>
+          <a href="https://github.com/iampawanwashudev" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={13} /></a>
+          <a href="https://gravatar.com/iampawanwashudev" target="_blank" rel="noopener noreferrer">Gravatar <ArrowUpRight size={13} /></a>
         </div>
       </div>
     </section>

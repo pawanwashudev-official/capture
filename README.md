@@ -9,8 +9,8 @@ Create a named request in your browser. Capture generates a public/private key p
 - About: https://capture.neubofy.in/about/
 - Contact: https://capture.neubofy.in/contact/
 - Neubofy: https://neubofy.in/
-- Developer: Pawan Washudev — https://github.com/pawanwashudev-official
-- Source: https://github.com/pawanwashudev-official/capture
+- Developer: Pawan Washudev — https://github.com/iampawanwashudev
+- Source: https://github.com/iampawanwashudev/capture
 
 ## Supported recipient device
 Capture submission requires an Android phone running official Google Chrome 130 or newer, a locked bootloader and Verified Boot state reported by hardware-backed Android Key Attestation. The Android Keystore (TEE or StrongBox) must return a WebAuthn android-key attestation. Precise GPS with reported accuracy of 100 metres or better is required. A live camera flow must pass browser pixel-variance checks and a server-selected exposure or zoom response probe.
@@ -65,8 +65,8 @@ Never put the private signing key or HMAC secret in a VITE_* variable.
 ### Pawan Washudev
 - General / casual: pawanwashudev@gmail.com
 - Professional / work: pawanwashudev@neubofy.in
-- GitHub: https://github.com/pawanwashudev-official
-- Gravatar: https://gravatar.com/pawanwashudevofficial
+- GitHub: https://github.com/iampawanwashudev
+- Gravatar: https://gravatar.com/iampawanwashudev
 - Meeting: https://booking.neubofy.in
 
 ### Neubofy official emails

@@ -5,8 +5,8 @@
 - **Sitemap**: https://capture.neubofy.in/sitemap.xml
 - **Concise Summary**: https://capture.neubofy.in/llms.txt
 - **Publisher**: Neubofy — https://neubofy.in/
-- **Developer**: Pawan Washudev — https://github.com/pawanwashudev-official
-- **Source Code**: https://github.com/pawanwashudev-official/capture
+- **Developer**: Pawan Washudev — https://github.com/iampawanwashudev
+- **Source Code**: https://github.com/iampawanwashudev/capture
 - **Pricing**: Free, open source, no ads, no tracking scripts, no accounts
 
 ## What Is Capture by Neubofy?
